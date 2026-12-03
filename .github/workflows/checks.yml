@@ -13,6 +13,16 @@ jobs:
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: '3.12'
+      - name: Validate publishing scripts
+        shell: pwsh
+        run: |
+          foreach ($file in Get-ChildItem tools -Filter *.ps1) {
+            $tokens = $null
+            $parseErrors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$tokens, [ref]$parseErrors) | Out-Null
+            if ($parseErrors.Count) { throw ($file.Name + ': ' + ($parseErrors.Message -join '; ')) }
+          }
+          python -c "import ast,pathlib; files=list(pathlib.Path('tools').glob('*.py')); [ast.parse(p.read_text(encoding='utf-8-sig'), filename=str(p)) for p in files]; print(f'{len(files)} Python scripts parsed')"
       - name: Build launcher and run headless checks
         shell: pwsh
         run: ./tools/verify_parity.ps1 -HeadlessOnly

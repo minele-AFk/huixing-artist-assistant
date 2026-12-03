@@ -2,7 +2,7 @@
 
 ## 无游戏环境
 
-Windows，.NET SDK 10、Python 3。运行：
+Windows，.NET SDK 10、Python 3.12及以上。运行：
 
 ```powershell
 ./tools/verify_parity.ps1 -HeadlessOnly
