@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
- <PropertyGroup><TargetFramework>net472</TargetFramework><LangVersion>latest</LangVersion><OutputType>WinExe</OutputType><AssemblyName>绘星画师助手</AssemblyName><Version>0.2.2</Version><ApplicationManifest>app.manifest</ApplicationManifest></PropertyGroup>
+ <PropertyGroup><TargetFramework>net472</TargetFramework><LangVersion>latest</LangVersion><OutputType>WinExe</OutputType><AssemblyName>绘星画师助手</AssemblyName><Version>0.2.3</Version><ApplicationManifest>app.manifest</ApplicationManifest></PropertyGroup>
  <ItemGroup><PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all"/><Reference Include="System.Windows.Forms"/><Reference Include="System.Drawing"/><Reference Include="Microsoft.VisualBasic"/></ItemGroup>
  <ItemGroup><EmbeddedResource Include="..\..\assets\starlit-studio.png" LogicalName="Huixing.StarlitStudio.png"/></ItemGroup>
  <ItemGroup><Compile Remove="UpdateService.cs;SelfUpdate.cs"/></ItemGroup>

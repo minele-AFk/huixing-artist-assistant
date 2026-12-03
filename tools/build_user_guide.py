@@ -3,10 +3,10 @@ from pathlib import Path
 from html import escape as e
 import argparse
 root=Path(__file__).resolve().parents[1]
-parser=argparse.ArgumentParser();parser.add_argument('--version',default='0.2.2');args=parser.parse_args();version=args.version
+parser=argparse.ArgumentParser();parser.add_argument('--version',default='0.2.3');args=parser.parse_args();version=args.version
 sections=[
 ("brush","画笔与图层",[
-("图层控制","把线稿、上色、背景分开管理。","绘画工具 → 原生图层控制；点上/中/下层或按1/2/3。","默认开启。选层生效时1/2/3不同时换色；4–9仍按原版换色。"),
+("图层控制","把线稿、上色、背景分开管理。","绘画工具 → 原生图层控制；点上/中/下层；图层窗展开时按1/2/3选层，按住左Alt再按1/2/3换色。","默认开启。收起/隐藏图层窗后，普通1/2/3恢复原版换色。关闭数字选层也恢复换色；4–9保持原版。"),
 ("图层窗展开、收起、移动","避免窗口挡住画面。","点“收起”留下小入口；点入口或按反引号恢复。完整窗拖标题，小入口直接拖。","拖动后松手不会误展开；展开时自动移回屏幕内。"),
 ("显示、清空、默认层","临时藏草稿，清理单层，设置下次起笔层。","显示开关隐藏/恢复该层；清空要确认；展开图层设置选择默认层。","清空会删除该层内容。倒序只改编号和按键映射，不交换已有画面。隐藏层先显示再画。"),
 ("快速画笔粗细","快速调整当前笔的宽度。","普通滚轮调1–99；J/K/L取三组尺寸；Ctrl+J/K/L保存当前粗细。","默认开启，初始4/10/24。只存粗细，不存颜色。关闭此总开关后预设和Ctrl保存也停用。"),
@@ -48,7 +48,7 @@ sections=[
 ("prefs","菜单与设置",[
 ("菜单和原地配置","显示功能并直接在该项下面调整。","右Shift/F6或右上入口开关；点功能行展开/收起，右侧开关启停。","多个项目可独立展开。搜索中文关键词；问号按需说明。"),
 ("右键菜单","在画布外快速开关助手。","启用后，将鼠标移到非绘画区域再点右键。","画布内右键优先取色；茶绘全屏时暂停右键菜单。"),
-("快捷键重绑","把功能换到顺手的键。","偏好 → 快捷键，点绑定后按新键；Esc取消。","数字保留选层。与原版占同一主键会提示；F6保留为备用菜单。聊天输入时普通绘画快捷键避让。"),
+("快捷键重绑","把功能换到顺手的键。","偏好 → 快捷键，点绑定后按新键；Esc取消。","数字键不用于绑定其他助手操作，按图层窗状态分配换色/选层。与原版占同一主键会提示；F6保留为备用菜单。聊天输入时普通绘画快捷键避让。"),
 ("隐私、穿透、主题","隐藏本机部分信息或调整助手外观。","偏好打开房间号/姓名隐藏、鼠标穿透；主题选择内置星夜/晨光/海盐。","隐私默认关闭；姓名别名只影响本机。穿透仅本次会话；皮肤下载与在线更新已取消。"),
 ("界面大小、面板位置","调整助手占屏面积，避免遮住画面。","偏好设置调界面大小；完整助手拖动顶部，图层小入口直接拖动。","不缩放游戏本身。屏幕尺寸或界面大小改变后会将浮窗约束到屏幕内。"),
 ("加载器修复","恢复损坏或缺失的加载框架核心文件。","退出游戏，启动器 → 偏好与帮助 → 备份并修复加载器。","先列计划并确认，再备份替换；不删除其他插件，不自动结束游戏。正常可用时无需点它。"),
@@ -61,7 +61,7 @@ keys=[
 ("J / K / L","取用三组粗细"),("Ctrl+J / K / L","把当前粗细保存到相应预设"),
 ("按住左Shift落笔","快捷直线"),("右键 / G","按住取色，经过多色后松开混色"),
 ("I","打开或关闭随手调色盘"),("空格","接龙沉浸/恢复"),("分号","切游戏压感，需助手功能开启"),
-("1 / 2 / 3","开启数字选层时换层，否则保留原版换色"),("Shift+右箭头","房主在展示阶段跳过，需开启功能"),
+("1 / 2 / 3；左Alt + 1 / 2 / 3","展开时普通数字选层、左Alt+数字换色；收起/隐藏后普通数字换色"),("Shift+右箭头","房主在展示阶段跳过，需开启功能"),
 ]
 parts=[f'''<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>绘星画师助手 {e(version)} · 功能说明</title>
 <style>body{{margin:0;background:#f7f5fb;color:#29243a;font:16px/1.8 "Microsoft YaHei",sans-serif}}main{{max-width:1080px;margin:32px auto;padding:28px;background:white;border-radius:20px}}h1{{margin:0}}h2{{margin-top:40px;color:#675096}}nav{{display:flex;gap:16px;flex-wrap:wrap;margin:22px 0}}a{{color:#6854a4}}table{{width:100%;border-collapse:collapse;font-size:15px}}th,td{{padding:12px;border-bottom:1px solid #e9e4f1;text-align:left;vertical-align:top}}th{{background:#f3eff9}}.note{{padding:18px;background:#f3eff9;border-radius:12px}}.muted{{color:#70677e}}input{{box-sizing:border-box;width:100%;padding:12px;border:1px solid #d5ccdf;border-radius:10px;font:inherit}}code{{background:#f2eef8;padding:2px 5px}}@media(max-width:700px){{main{{margin:0;padding:18px;border-radius:0}}table{{font-size:14px}}th,td{{padding:8px}}}}@media print{{nav,input{{display:none}}main{{margin:0}}}}</style>
@@ -94,6 +94,8 @@ parts.append('''<h2 id="faq">先试这三个流程</h2><ol><li><strong>线稿上
 普通滚轮：画笔粗细。Ctrl+滚轮：画布缩放。
 J/K/L：三组粗细。Ctrl+J/K/L：保存当前粗细。
 图层收起小入口可以直接拖动，单击展开；反引号键也能开关。
+图层窗展开：1/2/3选层，按住左Alt再按1/2/3换色。
+图层窗收起/隐藏：1/2/3恢复原版换色。原版Tab玩家列表不受影响。
 
 要求：Windows x64，.NET Framework 4.7.2或更新，Draw & Guess beta build26790399。
 游戏版本不匹配会拒绝安装，不会直接覆盖未知版本。
@@ -106,9 +108,10 @@ J/K/L：三组粗细。Ctrl+J/K/L：保存当前粗细。
 ''',encoding='utf-8-sig')
 (root/'版本说明.txt').write_text(f'''绘星画师助手 {version}
 
-本版修复：收起后的图层入口可直接拖动，位置不再被界面刷新重置；
-拖完不误展开，展开时调整到屏幕内。保持Ctrl+滚轮缩放画布，
-普通滚轮调笔粗细、J/K/L预设及Ctrl保存的分工。
+本版修复：图层窗收起或隐藏后立即停止接管1/2/3，恢复原版换色。
+展开且数字选层开启时，普通1/2/3选层，按住左Alt再按1/2/3换色。
+原版Tab玩家列表不受影响。
+保留Ctrl+滚轮缩放、普通滚轮粗细、J/K/L预设与Ctrl保存的分工。
 
 启动器：自动查找Steam目录；“安装并开始”合并核验、备份安装与Steam启动。
 已是同一套文件时跳过重复安装。完整使用说明为离线HTML，可搜索功能。

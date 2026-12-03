@@ -10,7 +10,7 @@ using UnityEngine.InputSystem;
 
 namespace Huixing.Artist
 {
-    [BepInPlugin("local.huixing.artist","绘星画师助手","0.2.2")]
+    [BepInPlugin("local.huixing.artist","绘星画师助手","0.2.3")]
     public sealed partial class ArtistPlugin:BaseUnityPlugin
     {
         internal static ArtistPlugin Instance;
@@ -57,7 +57,7 @@ namespace Huixing.Artist
         internal void SaveSoon(){nextSave=Time.realtimeSinceStartup+.5f;}
         int tickCount;string tickError="";float nextProbe;
         void Update()
-        {KeyboardInput.BeginFrame();tickCount++;try{Tick();Overlay?.Update();Probe();tickError="";}catch(Exception error){if(tickError!=error.ToString())Logger.LogError(error);tickError=error.ToString();Status="助手暂停本帧处理："+error.GetBaseException().Message;}}
+        {KeyboardInput.EnsureFrame();tickCount++;try{Tick();Overlay?.Update();Probe();tickError="";}catch(Exception error){if(tickError!=error.ToString())Logger.LogError(error);tickError=error.ToString();Status="助手暂停本帧处理："+error.GetBaseException().Message;}}
         void OnApplicationFocus(bool focused){KeyboardInput.FocusChanged();picking=false;ClearPickSamples();colorPicker.Reset();DragColor=null;}
         void Probe()
         {

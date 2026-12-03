@@ -7,14 +7,14 @@ namespace Huixing.Artist
     // arrive in one InputSystem update; checking the final device state loses it.
     public sealed class ShortcutBuffer
     {
-        public sealed class Press{public string Key;public bool Control,Shift;}
+        public sealed class Press{public string Key;public bool Control,Shift,Alt;}
         readonly HashSet<string> held=new HashSet<string>();
         readonly Queue<Press> pending=new Queue<Press>();
         public Press[] Frame {get;private set;}=Array.Empty<Press>();
-        public void Observe(string key,bool down,bool control,bool shift)
+        public void Observe(string key,bool down,bool control,bool shift,bool alt=false)
         {
             if(!down){held.Remove(key);return;}
-            if(held.Add(key)&&pending.Count<128)pending.Enqueue(new Press{Key=key,Control=control,Shift=shift});
+            if(held.Add(key)&&pending.Count<128)pending.Enqueue(new Press{Key=key,Control=control,Shift=shift,Alt=alt});
         }
         public void BeginFrame(){Frame=pending.ToArray();pending.Clear();}
         public bool Down(string binding)

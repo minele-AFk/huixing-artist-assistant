@@ -12,7 +12,7 @@ namespace Huixing.Artist
     // The entire UI belongs to this canvas; native game UI is never restyled.
     internal sealed class OverlayPanel:IDisposable
     {
-        const string Version="0.2.2";
+        const string Version="0.2.3";
         readonly ArtistPlugin owner;readonly GameObject root,main,layerPanel,layerRestore,palettePanel;readonly GraphicRaycaster raycaster;readonly Text layerRestoreText,layerCollapseText;
         readonly RectTransform content;RectTransform layout;readonly Text status,pageTitle;readonly Font font;readonly TMP_FontAsset inputFont;readonly ScrollRect scroll;
         readonly Button[] navigation=new Button[7];readonly TMP_InputField finder;readonly OverlayVisuals visuals;
@@ -69,7 +69,7 @@ namespace Huixing.Artist
                 var bar=track.gameObject.AddComponent<Scrollbar>();bar.handleRect=thumb;bar.targetGraphic=thumb.GetComponent<Image>();bar.direction=Scrollbar.Direction.BottomToTop;scroll.verticalScrollbar=bar;scroll.verticalScrollbarVisibility=ScrollRect.ScrollbarVisibility.AutoHide;
                 Panel("底部分隔",frame,new Vector2(226,-658),750,1,Tone.Line);
                 status=Label(frame,"",228,-670,615,34,13,Tone.Muted);Label(frame,"v"+Version,872,-670,100,34,12,Tone.Muted);
-                var layer=Panel("独立图层窗",root.transform,new Vector2(-330,-180),310,220);layer.anchorMin=layer.anchorMax=new Vector2(1,1);layerPanel=layer.gameObject;
+                var layer=Panel("独立图层窗",root.transform,new Vector2(-330,-180),310,244);layer.anchorMin=layer.anchorMax=new Vector2(1,1);layerPanel=layer.gameObject;
                 Label(layer,"图层",16,-9,180,30,18).fontStyle=FontStyle.Bold;DragHandle(layer,layer,0,0,250,42);
                 layerCollapseText=Button(layer,"收起",232,-10,66,28,owner.ToggleLayerWindow).GetComponentInChildren<Text>();
                 for(int i=0;i<3;i++)
@@ -79,6 +79,7 @@ namespace Huixing.Artist
                     layerVisible[index]=Toggle(layer,"显示",120,top,100,42,true,v=>owner.Run(()=>GameAccess.SetVisible(index,v)));
                     Button(layer,"清空",234,top,64,42,()=>Confirm("只清空 "+LayerName(index)+"？其他层保留。",()=>{GameAccess.SelectLayer(index);GameAccess.Module.ExecuteClear(DrawingToolTrigger.Button,true);}));
                 }
+                Label(layer,"1–3 选层 · 左Alt + 1–3 换色",12,-211,286,24,12,Tone.Muted);
                 var restore=Button(root.transform,"展开图层",0,0,150,38,owner.ToggleLayerWindow);
                 layerRestore=restore.gameObject;layerRestore.name="收起后的图层入口";layerRestoreText=restore.GetComponentInChildren<Text>();
                 var restoreRect=(RectTransform)restore.transform;restoreRect.anchorMin=restoreRect.anchorMax=new Vector2(1,1);
@@ -241,7 +242,7 @@ namespace Huixing.Artist
         {
             if(owner.Work.Busy){Note(owner.Work.Progress);Command("取消几何处理",()=>owner.Work.AbortAll());}
             Feature("Layers","原生图层控制","选择、显示或清空原生三图层。默认层在下次进入画布时生效。","layers","图层设置",()=>
-            {Setting("LayerWindow","显示图层窗");Setting("LayerMinimized","收起图层窗");Setting("DigitLayers","数字键 1 / 2 / 3 选层");Setting("ReverseLayers","倒序选择图层");Command("默认图层："+LayerName(S.DefaultLayer),()=>{S.DefaultLayer=(S.DefaultLayer+1)%3;owner.SaveSoon();Build(false);});});
+            {Setting("LayerWindow","显示图层窗");Setting("LayerMinimized","收起图层窗");Setting("DigitLayers","展开时 1 / 2 / 3 选层，左Alt + 数字换色");Setting("ReverseLayers","倒序选择图层");Command("默认图层："+LayerName(S.DefaultLayer),()=>{S.DefaultLayer=(S.DefaultLayer+1)%3;owner.SaveSoon();Build(false);});});
             Feature("Pressure","数位板压感增强","实验功能；先开启 Windows Ink 和游戏压感。实际压力效果需使用数位笔确认。","pressure","压感设置",()=>
             {Setting("RoundStart","起笔圆头");Setting("RoundEnd","收笔圆头");Setting("SharpCorners","保留折角");Setting("CloseEndGap","补齐抬笔位置");Setting("IgnoreDots","忽略单点圆点");Setting("HighRatePen","接收帧间数位笔数据");Number("PressureGamma","压力响应",.2f,3);Number("PressureMin","最小粗细比例",.01f,1);});
             Feature("Fill","油漆桶填色优化","可使用可见层共同围成的边界，辅助连接小缺口，并支持颜色拖放。","fill","填色设置",()=>
@@ -315,10 +316,10 @@ namespace Huixing.Artist
         }
         void About()
         {
-            Heading("绘星画师助手 0.2.2");Note("独立游戏内浮层。原有游戏界面不重排、不替换。整合到绘星的工作尚未开展。",70);
+            Heading("绘星画师助手 0.2.3");Note("独立游戏内浮层。原有游戏界面不重排、不替换。整合到绘星的工作尚未开展。",70);
             Note("本次更新：独立矢量填色与缓存、后台压感及整体编辑、窗口防抖、完整原生调色盘、画布独立缩放和后台快照。",80);
             Note("接口挂接："+owner.Hooks.Count+"；多人、数位笔与连续手绘的验收状态见发行目录中的功能说明。");
-            Command("复制诊断信息",()=>GUIUtility.systemCopyBuffer="绘星画师助手 0.2.2\n"+owner.Status+"\n键盘事件="+KeyboardInput.Events+"；最近按键="+KeyboardInput.Last+"\n模式="+GameAccess.Mode+"\n接口="+string.Join(",",owner.Hooks));
+            Command("复制诊断信息",()=>GUIUtility.systemCopyBuffer="绘星画师助手 0.2.3\n"+owner.Status+"\n键盘事件="+KeyboardInput.Events+"；最近按键="+KeyboardInput.Last+"\n模式="+GameAccess.Mode+"\n接口="+string.Join(",",owner.Hooks));
             foreach(var hook in owner.Hooks)Note(hook,28);
         }
         void Confirm(string message,Action action)
@@ -354,7 +355,7 @@ namespace Huixing.Artist
             {var rect=(RectTransform)palettePanel.transform;var size=((RectTransform)root.transform).rect.size;var point=GameAccess.Pointer/root.GetComponent<Canvas>().scaleFactor;rect.anchoredPosition=new Vector2(Mathf.Clamp(point.x,0,size.x-325),-Mathf.Clamp(size.y-point.y,0,size.y-190));}wasPalette=owner.PaletteOpen;
             main.SetActive(owner.Menu&&!(owner.View.Immersed&&S.HidePanels));palettePanel.SetActive(owner.PaletteOpen&&S.PopupPalette&&GameAccess.Ready&&!owner.EditingBusy);
             bool layerEnabled=GameAccess.Ready&&GameAccess.Module is LayerDrawModule&&S.Layers&&!(owner.View.Immersed&&S.HidePanels);
-            bool layers=layerEnabled&&S.LayerWindow&&!S.LayerMinimized;
+            bool layers=layerEnabled&&owner.LayerWindowExpanded;
             if(layers&&!layerPanel.activeSelf)OverlayDrag.ClampToCanvas(root.GetComponent<Canvas>(),(RectTransform)layerPanel.transform);
             layerPanel.SetActive(layers);layerRestore.SetActive(layerEnabled&&!layers);
             ((RectTransform)layerRestore.transform).anchoredPosition=((RectTransform)layerPanel.transform).anchoredPosition;

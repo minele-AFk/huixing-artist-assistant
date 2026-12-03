@@ -1,4 +1,4 @@
-param([string]$Game=$env:HUIXING_GAME_ROOT)
+param([string]$Game=$env:HUIXING_GAME_ROOT,[string]$PluginSource)
 $ErrorActionPreference='Stop'
 $projectRoot=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 if(!$Game -and (Test-Path -LiteralPath (Join-Path $projectRoot 'Local.Build.props'))){$Game=([xml](Get-Content -LiteralPath (Join-Path $projectRoot 'Local.Build.props') -Raw)).Project.PropertyGroup.HuixingGameRoot}
@@ -7,10 +7,13 @@ if(Get-Process -Name 'Draw&Guess' -ErrorAction SilentlyContinue){throw '游戏�
 $assembly=Join-Path $Game 'Draw&Guess_Data\Managed\Assembly-CSharp.dll'
 if((Get-FileHash -LiteralPath $assembly).Hash -ne 'E8687E0A1062E2D840BD14ED41A7AA1704554BA3A47A0116E30030D94A22CAEA'){throw '游戏版本不匹配'}
 if(!$Game){throw 'Set HUIXING_GAME_ROOT or pass -Game with the actual game folder'}
-$sourceFolder=Join-Path $projectRoot 'src\Assistant\bin\Release\net472'
+$sourceFolder=if($PluginSource){[IO.Path]::GetFullPath($PluginSource)}else{Join-Path $projectRoot 'src\Assistant\bin\Release\net472'}
 $targetFolder=Join-Path $Game 'BepInEx\plugins\HuixingArtist'
 $names=@('Clipper2Lib.dll','Huixing.Geometry.dll','Huixing.ArtistAssistant.dll')
 foreach($name in $names){if(!(Test-Path -LiteralPath (Join-Path $sourceFolder $name))){throw "缺少发行依赖：$name"}}
+$expectedVersion=([xml](Get-Content -LiteralPath (Join-Path $projectRoot 'src\Assistant\Assistant.csproj') -Raw)).Project.PropertyGroup.Version
+$sourceVersion=[Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $sourceFolder 'Huixing.ArtistAssistant.dll')).ProductVersion
+if($sourceVersion.Split('+')[0] -ne $expectedVersion){throw '安装源不是当前版本，未更新'}
 $adapter=Join-Path $Game 'BepInEx\plugins\Huixing\Huixing.DrawGuess.dll'
 $adapterHash=if(Test-Path -LiteralPath $adapter){(Get-FileHash -LiteralPath $adapter).Hash}else{''}
 $stamp=Get-Date -Format 'yyyyMMdd-HHmmss-fff'

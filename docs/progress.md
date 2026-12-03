@@ -1,15 +1,11 @@
-# 当前进度 · 0.2.2
+# 当前进度 · 0.2.3
 
-独立插件、中文启动器、可搜索离线说明与好友即用包已经完成当前开发版交付。包含图层、画笔、防抖、压感、矢量填色、取色混色、缩放、快照及对局辅助。
+已修复图层窗收起/隐藏仍占用数字键。按用户最终选择：展开且数字选层生效时，普通1/2/3选层，左Alt+1/2/3换色；收起、关闭显示或沉浸模式隐藏时普通数字恢复换色。Tab保持原版玩家列表，不接管。反引号、可拖动恢复入口及鼠标点选保留。
 
-当前已修复收起入口拖动、展开恢复、数字换色/换层串键、重复撤销、粗细预设总开关，以及原版快捷键冲突；完整验证范围见README与live-validation.md。
+473项生产浮层/输入检查覆盖窗口状态、左Alt快速松开及原版/助手执行顺序。完整发行前执行tools/verify_parity.ps1，范围见README和docs/live-validation.md；本版机制及示例核对见docs/layer-input-0.2.3.md。没有操作桌面、游戏或浏览器，真实Unity按键和鼠标、数位板、GPU及多人验收仍需用户确认。
 
-GitHub公开分发已完成：仓库为minele-AFk/huixing-artist-assistant，默认分支codex/main；v0.2.2为Latest，提供huixing-artist-assistant-0.2.2-win-x64.zip和SHA256SUMS.txt。实际下载、5355564字节、ZIP内37个精确成员、CRC与全部SHA256均核对通过。包摘要为d83a5c7964b78132ea92a1f52fcc98f521dfce42732686d2ebdc64ae0399491f。GitHub会规范化中文附件名，因此公开附件采用英文名，包内中文程序与说明保留。
+继续按已授权流程使用tools/publish_release.ps1同步minele-AFk/huixing-artist-assistant及GitHub Release，分发清单见release/latest.json；下载核验与清理报告分别为本机artifacts/github-download-0.2.3.json、artifacts/cleanup-0.2.3.json。公开包不含游戏程序集、研究源码、个人配置、作品或令牌。
 
-本机可移植构建、完整回归和游戏反射元数据检查通过，GitHub Actions无游戏无头回归通过。源码不含游戏程序集、个人配置、作品、令牌、本机私有构建配置或第三方参考源码。构建和发布入口见docs/build.md、docs/publishing.md；当前软件版本仍为0.2.2，本轮主要整理分发和构建流程。
+本机游戏退出后才备份并成套更新三DLL，安装源可直接用已核验好友包，记录为artifacts/local-install-0.2.3.json；游戏运行时保留新包等待退出，不结束或启动游戏。旧发行及可再生材料仅通过tools/cleanup_latest.ps1送回收站，不永久删除或清空回收站。
 
-本地清理完成：138项旧发行、重复候选/下载、旧验证缓存、可再生bin/obj与已取消功能遗留共204725421字节送Windows回收站，0失败。dist仅保留最新版好友文件夹和ZIP；候选目录在发布下载、复制及逐文件核验后回收。源码、研究原件、当前验证报告/截图、本机配置与作品保留，没有清理绘星主程序项目，也未清空回收站。回收站文件仍占磁盘容量，不等于释放同等空间或RAM。报告为artifacts/cleanup-0.2.2.json、artifacts/github-download-0.2.2.json。
-
-后续更新已获用户授权：版本完成检查后同步本仓库和Release；本地仅留最新版，旧发行/无用文件送回收站。桌面与游戏测试仍必须取得本次单独授权，不能沿用旧授权。整合到绘星主程序的任务仍在独立版之后。
-
-用户已指定下一对话进行主程序与独立插件融合，本轮未开始实施。交接范围见docs/integration-handoff.md。全程源码、CLI、无头和隐藏控件离屏，没有启动或操作桌面、游戏或浏览器界面；真实Unity、GPU、数位板及多人验收仍需用户实测。
+原绘星主程序工程及其未提交修改不动；主程序融合仍是后续任务，见docs/integration-handoff.md。

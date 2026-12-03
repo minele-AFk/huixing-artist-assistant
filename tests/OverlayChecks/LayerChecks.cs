@@ -40,6 +40,32 @@ static class LayerChecks
    queried=index;check(!HookMethods.TestPalette(ref queried),"native color shortcut is still suppressed after layer handler: "+key);
   }
   owner.Settings.ReverseLayers=true;Plain();Tap(Key.Digit1);owner.ProcessLayerShortcuts();check(GameAccess.Module.SelectedLayer==0,"reverse-layer numbering retains exclusive digit ownership");owner.Settings.ReverseLayers=false;
+  foreach(var key in new[]{Key.Digit1,Key.Digit2,Key.Digit3})
+  {
+   Plain();InputSystem.Emit(Key.LeftAlt,true);Tap(key);int index=(int)key-(int)Key.Digit1;int color=index;int layer=GameAccess.Module.SelectedLayer;
+   check(HookMethods.TestPalette(ref color)&&color==index,"expanded window gives Alt+digit to native color: "+key);
+   owner.ProcessLayerShortcuts();check(GameAccess.Module.SelectedLayer==layer,"Alt+digit cannot also select a layer: "+key);
+   Plain();Time.frameCount++;InputSystem.Emit(Key.LeftAlt,true);InputSystem.Emit(key,true);InputSystem.Emit(key,false);InputSystem.Emit(Key.LeftAlt,false);InputSystem.AfterUpdate();
+   color=index;check(HookMethods.TestPalette(ref color),"native-first reader remembers Alt after same-update release: "+key);
+   owner.ProcessLayerShortcuts();check(GameAccess.Module.SelectedLayer==layer,"native-first snapshot survives assistant processing: "+key);
+   Plain();Time.frameCount++;InputSystem.Emit(Key.LeftAlt,true);InputSystem.Emit(key,true);InputSystem.Emit(key,false);InputSystem.Emit(Key.LeftAlt,false);InputSystem.AfterUpdate();KeyboardInput.BeginFrame();
+   owner.ProcessLayerShortcuts();color=index;check(HookMethods.TestPalette(ref color)&&GameAccess.Module.SelectedLayer==layer,"assistant-first fast chord only changes native color: "+key);
+  }
+  Plain();Tap(Key.Digit2);int ordinary=1;check(!HookMethods.TestPalette(ref ordinary),"plain digit immediately after Alt release returns to layer selection");owner.ProcessLayerShortcuts();check(GameAccess.Module.SelectedLayer==1,"released Alt does not leak into next digit");
+  Plain();Time.frameCount++;InputSystem.Emit(Key.Digit3,true);InputSystem.Emit(Key.Digit3,false);InputSystem.AfterUpdate();ordinary=2;check(!HookMethods.TestPalette(ref ordinary),"native-first fast plain digit still belongs exclusively to layers");owner.ProcessLayerShortcuts();check(GameAccess.Module.SelectedLayer==0,"assistant sees native-first plain press without consuming snapshot twice");
+  void HiddenDigits(string reason)
+  {
+   foreach(var key in new[]{Key.Digit1,Key.Digit2,Key.Digit3})
+   {Plain();Tap(key);int color=(int)key-(int)Key.Digit1;int layer=GameAccess.Module.SelectedLayer;check(HookMethods.TestPalette(ref color),"native digits restored when "+reason+": "+key);owner.ProcessLayerShortcuts();check(GameAccess.Module.SelectedLayer==layer,"hidden layers cannot consume digit when "+reason+": "+key);}
+  }
+  owner.Settings.LayerMinimized=true;HiddenDigits("collapsed");owner.Settings.LayerMinimized=false;
+  owner.Settings.LayerWindow=false;HiddenDigits("display disabled");owner.Settings.LayerWindow=true;
+  owner.View.Immersed=true;owner.Settings.HidePanels=true;HiddenDigits("immersive mode hides panels");owner.View.Immersed=false;
+  owner.Settings.DigitLayers=false;HiddenDigits("digit selection disabled");owner.Settings.DigitLayers=true;
+  owner.Overlay=null;HiddenDigits("overlay unavailable");owner.Overlay=overlay;
+  // Actually exercise a close/open transition with a fresh press in each state.
+  Plain();Tap(Key.Digit1);owner.ProcessLayerShortcuts();owner.ToggleLayerWindow();Plain();Tap(Key.Digit2);int closedColor=1;int closedLayer=GameAccess.Module.SelectedLayer;check(HookMethods.TestPalette(ref closedColor),"first digit after close immediately returns to native color");owner.ProcessLayerShortcuts();check(GameAccess.Module.SelectedLayer==closedLayer,"first closed-window digit does not change layer");
+  owner.ToggleLayerWindow();Plain();Tap(Key.Digit3);int reopened=2;check(!HookMethods.TestPalette(ref reopened),"reopening reclaims plain digit for layer selection");owner.ProcessLayerShortcuts();check(GameAccess.Module.SelectedLayer==0,"reopened window selects expected layer");
   int fourth=3;check(HookMethods.TestPalette(ref fourth)&&fourth==3,"native palette slots 4 through 9 are untouched");
   void PassThrough(string reason){Time.frameCount++;int i=0;check(HookMethods.TestPalette(ref i)&&i==0,"native palette returns control when "+reason);}
   owner.Settings.DigitLayers=false;PassThrough("digit layers disabled");owner.Settings.DigitLayers=true;

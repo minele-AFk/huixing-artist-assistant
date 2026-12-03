@@ -30,11 +30,13 @@ dotnet build src/Launcher/Launcher.csproj -c Release
 ## 生成使用包
 
 ```powershell
-python tools/build_user_guide.py --version 0.2.2
-python tools/package_release.py --version 0.2.2
-python tools/package_share.py --version 0.2.2 --zip
+python tools/build_user_guide.py --version 0.2.3
+python tools/package_release.py --version 0.2.3
+python tools/package_share.py --version 0.2.3 --zip
 ```
 
 已有同版本目录时停止，保留既有工件。正常新版本应先同步Assistant/Launcher程序集、BepInPlugin、Overlay和启动器显示版本；几何内核没变时可保留其独立版本。
 
 后续发布使用tools/publish_release.ps1统一运行，见publishing.md。
+
+本机三DLL更新可用tools/install_local_preview.ps1；默认使用Release编译目录，也可用-PluginSource指定已核验使用包的payload/BepInEx/plugins/HuixingArtist目录。更新器检查源插件版本、游戏退出和程序集适配，备份后成套替换，不启动游戏。
