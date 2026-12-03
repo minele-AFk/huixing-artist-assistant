@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <!-- Copy as Local.Build.props, then set your actual supported game folder. -->
+    <HuixingGameRoot>C:\Games\Draw &amp; Guess\beta</HuixingGameRoot>
+  </PropertyGroup>
+</Project>

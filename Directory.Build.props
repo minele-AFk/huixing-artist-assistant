@@ -1,0 +1,9 @@
+<Project>
+  <Import Project="$(MSBuildThisFileDirectory)Local.Build.props" Condition="Exists('$(MSBuildThisFileDirectory)Local.Build.props')" />
+  <PropertyGroup>
+    <HuixingGameRoot Condition="'$(HuixingGameRoot)'==''">$(HUIXING_GAME_ROOT)</HuixingGameRoot>
+    <GameManaged Condition="'$(GameManaged)'=='' and '$(HuixingGameRoot)'!=''">$(HuixingGameRoot)\Draw&amp;Guess_Data\Managed</GameManaged>
+    <Deps Condition="'$(Deps)'=='' and Exists('$(HuixingGameRoot)\BepInEx\core\BepInEx.dll')">$(HuixingGameRoot)\BepInEx\core</Deps>
+    <Deps Condition="'$(Deps)'==''">$(MSBuildThisFileDirectory).cache\vendor\BepInEx\core</Deps>
+  </PropertyGroup>
+</Project>

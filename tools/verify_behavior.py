@@ -1,0 +1,30 @@
+"""Exercise production methods in an inert native-API data host; never run Unity."""
+from pathlib import Path
+import subprocess, hashlib, json, xml.etree.ElementTree as ET
+root=Path(__file__).resolve().parents[1]
+version=ET.parse(root/'src/Assistant/Assistant.csproj').findtext('.//Version')
+host=root/'artifacts/behavior-host';host.mkdir(parents=True,exist_ok=True)
+def section(file,start,end):
+ text=(root/file).read_text(encoding='utf-8-sig')
+ return text[text.index(start):text.index(end,text.index(start))]
+parts=[
+ 'using System;using System.Linq;using UnityEngine;using UnityEngine.InputSystem;using HarmonyLib;namespace Huixing.Artist {',
+ 'internal static partial class GameAccess {',
+ section('src/Assistant/GameAccess.cs','        internal static void FillAt(', '        internal static void SetBrush('),'}',
+ 'public sealed partial class ArtistPlugin {',
+ section('src/Assistant/Interface.cs','        void TickColorDrop()', '        void Minimap()'),
+ 'internal void DropTick()=>TickColorDrop();}',
+ 'internal static partial class HookMethods {',
+ section('src/Assistant/Hooks.cs','        static bool UndoGenerated(', '        static void BeforeClear('),
+ section('src/Assistant/Hooks.cs','        static bool Primary(', '        static bool SetColor('),
+ section('src/Assistant/Hooks.cs','        static bool EnhancedDropper', '        static bool Awards('),
+ 'internal static bool TestUndo()=>UndoGenerated();internal static bool TestPrimary(ref bool v)=>Primary(ref v);internal static bool TestScroll(ScrollBrushSize s)=>ScrollBrush(s);internal static bool TestNative(DrawModule m)=>NativeDropper(m);internal static bool TestHover()=>DropperUpdate();}',
+ '}'
+]
+(host/'ProductionSections.cs').write_text('\n'.join(parts),encoding='utf-8')
+assert 'KeyboardConfiguration.ShortcutType.UndoStroke' not in (root/'src/Assistant/ArtistPlugin.cs').read_text(encoding='utf-8-sig'), 'Duplicate pending-undo polling reintroduced outside native Undo hook'
+result=subprocess.run(['dotnet','run','--project',str(root/'tests/BehaviorChecks/BehaviorChecks.csproj'),'-c','Release','--verbosity','quiet','--',str(root/f'artifacts/behavior-{version}')],capture_output=True,text=True,encoding='utf-8',timeout=60,creationflags=subprocess.CREATE_NO_WINDOW)
+print(result.stdout);print(result.stderr)
+if result.returncode:raise SystemExit(result.returncode)
+sources=['src/Assistant/DrawingHooks.cs','src/Assistant/CanvasView.cs','src/Assistant/BrushRange.cs','src/Assistant/SnapshotService.cs','src/Assistant/GameAccess.cs','src/Assistant/Interface.cs','src/Assistant/Hooks.cs','src/Assistant/GeometryWork.cs','src/Assistant/StrokeSmoothing.cs','src/Assistant/NativePalette.cs']
+(root/f'artifacts/behavior-{version}/source-hashes.json').write_text(json.dumps({p:hashlib.sha256((root/p).read_bytes()).hexdigest() for p in sources},indent=2),encoding='utf-8')
