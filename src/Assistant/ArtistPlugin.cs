@@ -11,7 +11,7 @@ using UnityEngine.SceneManagement;
 
 namespace Huixing.Artist
 {
-    [BepInPlugin("local.huixing.artist","绘星画师助手","0.2.5")]
+    [BepInPlugin("local.huixing.artist","绘星画师助手","0.2.6")]
     public sealed partial class ArtistPlugin:BaseUnityPlugin
     {
         internal static ArtistPlugin Instance;

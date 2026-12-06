@@ -283,12 +283,13 @@ namespace Huixing.Artist
             bool extend=P!=null&&P.Compatible&&P.Settings.BrushWheel&&GameAccess.Ready;
             Huixing.Artist.BrushRange.Apply(__instance,extend);
             if(P==null||!GameAccess.Ready||Mouse.current==null||Mouse.current.scroll.ReadValue().y==0)return true;
-            // Consume the wheel together with its real preference update;
-            // suppressing native input alone used to silently swallow it.
+            // Consume the wheel only when this plugin actually applied it.
+            // Outside the draw surface the native brush panel must keep its
+            // own wheel path instead of receiving a swallowed no-op.
             if(!P.Compatible)return true;
             if(P.EditingBusy||P.OverUi||GameAccess.Typing)return false;
             if(P.Settings.Zoom&&GameAccess.Ctrl)return false;
-            if(P.Settings.BrushWheel){P.ProcessBrushWheel();return false;}
+            if(P.Settings.BrushWheel)return !P.ProcessBrushWheel();
             return true;
         }
         static bool Awards(EndingAccoladeManager __instance)

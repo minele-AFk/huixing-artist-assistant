@@ -30,7 +30,13 @@ if(!$HeadlessOnly){
 $launcher=Join-Path $project 'src\Launcher\bin\Release\net472\绘星画师助手.exe'
 foreach($mode in @('--self-check','--render-preview')){
  $output=if($mode -eq '--self-check'){Join-Path $project "artifacts\launcher-self-check-$version.json"}else{Join-Path $project "artifacts\launcher-$version"}
- $p=Start-Process -FilePath $launcher -ArgumentList @($mode,('"'+$output+'"')) -WindowStyle Hidden -PassThru -Wait
- if($p.ExitCode -ne 0){throw "Launcher check failed: $mode"}
+ $startInfo=[Diagnostics.ProcessStartInfo]::new()
+ $startInfo.FileName=$launcher
+ $startInfo.Arguments=@($mode,('"'+$output+'"')) -join ' '
+ $startInfo.UseShellExecute=$false
+ $startInfo.CreateNoWindow=$true
+ $startInfo.WindowStyle=[Diagnostics.ProcessWindowStyle]::Hidden
+ $p=[Diagnostics.Process]::Start($startInfo)
+ try{$p.WaitForExit();if($p.ExitCode -ne 0){throw "Launcher check failed: $mode"}}finally{$p.Dispose()}
 }
 Write-Output 'Checks passed. No visible windows, game launch, installation or archive creation.'

@@ -86,7 +86,7 @@ namespace Huixing.Artist
         }
         internal static void SetBrush(int size)
         {
-            if(!Ready)return;DrawModule.BrushSize.Value=Settings.Clamp(size,1,99);
+            if(!Ready)return;DrawModule.BrushSize.Value=Settings.Clamp(size,1,99);BrushRange.Sync(DrawModule.BrushSize.Value);
         }
         internal static string Mode=>Module==null?"none":Module.GetType().Name+":"+Module.SpecialMode;
         internal static void Recycle(string path)

@@ -3,7 +3,7 @@ from pathlib import Path
 from html import escape as e
 import argparse
 root=Path(__file__).resolve().parents[1]
-parser=argparse.ArgumentParser();parser.add_argument('--version',default='0.2.5');args=parser.parse_args();version=args.version
+parser=argparse.ArgumentParser();parser.add_argument('--version',default='0.2.6');args=parser.parse_args();version=args.version
 sections=[
 ("brush","画笔与图层",[
 ("图层控制","把线稿、上色、背景分开管理。","绘画工具 → 原生图层控制；点上/中/下层；图层窗展开时按1/2/3选层，按住左Alt再按1/2/3换色。","默认开启。收起/隐藏图层窗后，普通1/2/3恢复原版换色。关闭数字选层也恢复换色；4–9保持原版。"),
