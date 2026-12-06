@@ -30,9 +30,9 @@ dotnet build src/Launcher/Launcher.csproj -c Release
 ## 生成使用包
 
 ```powershell
-python tools/build_user_guide.py --version 0.2.3
-python tools/package_release.py --version 0.2.3
-python tools/package_share.py --version 0.2.3 --zip
+python tools/build_user_guide.py --version 0.2.5
+python tools/package_release.py --version 0.2.5
+python tools/package_share.py --version 0.2.5 --zip
 ```
 
 已有同版本目录时停止，保留既有工件。正常新版本应先同步Assistant/Launcher程序集、BepInPlugin、Overlay和启动器显示版本；几何内核没变时可保留其独立版本。

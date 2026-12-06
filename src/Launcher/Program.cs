@@ -7,7 +7,7 @@ namespace Huixing.ArtistLauncher
 {
     static class Program
     {
-        internal const string Version="0.2.3";
+        internal const string Version="0.2.5";
         [STAThread] static void Main(string[] args)
         {
             if(args.Length==2&&args[0]=="--self-check")

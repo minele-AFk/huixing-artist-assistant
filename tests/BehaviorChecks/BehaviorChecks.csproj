@@ -5,4 +5,5 @@
  <ItemGroup><Compile Include="..\..\src\Assistant\NativePalette.cs" Link="Production\NativePalette.cs"/></ItemGroup>
  <ItemGroup><Compile Include="..\..\src\Shared\*.cs" Link="Production\%(Filename)%(Extension)"/><Compile Include="..\..\src\Assistant\DrawingHooks.cs" Link="Production\DrawingHooks.cs"/><Compile Include="..\..\src\Assistant\CanvasView.cs" Link="Production\CanvasView.cs"/><Compile Include="..\..\src\Assistant\SnapshotService.cs" Link="Production\SnapshotService.cs"/><Compile Include="..\..\src\Assistant\BrushRange.cs" Link="Production\BrushRange.cs"/></ItemGroup>
  <ItemGroup><Compile Include="..\..\artifacts\behavior-host\ProductionSections.cs" Link="ProductionSections.cs"/></ItemGroup>
+<ItemGroup><Compile Include="../../src/Assistant/BrushWheelInput.cs" Link="Production/BrushWheelInput.cs"/></ItemGroup>
 </Project>

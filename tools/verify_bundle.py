@@ -1,6 +1,6 @@
 """Verify exact ZIP members, manifest hashes and required offline entry points."""
 from pathlib import Path,PurePosixPath
-import argparse,json,zipfile,hashlib
+import argparse,json,zipfile,hashlib,os,stat
 parser=argparse.ArgumentParser()
 parser.add_argument('archive',type=Path)
 parser.add_argument('--directory',type=Path)
@@ -20,7 +20,7 @@ with zipfile.ZipFile(path) as z:
   directory=args.directory
   assert not directory.is_symlink() and directory.is_dir()
   members=list(directory.rglob('*'))
-  assert not any(p.is_symlink() or p.is_junction() for p in members)
+  assert not any(p.is_symlink() or (getattr(os.lstat(p),'st_file_attributes',0)&stat.FILE_ATTRIBUTE_REPARSE_POINT) for p in members)
   assert {p.relative_to(directory).as_posix() for p in members if p.is_file()}==set(files)|{'manifest.json'}
   assert (directory/'manifest.json').read_bytes()==z.read(prefix+'manifest.json')
   for name,expected in files.items():assert hashlib.sha256((directory/name).read_bytes()).hexdigest()==expected,name

@@ -39,7 +39,7 @@ class Program
    }
    results.Add(typeName+"."+methodName);
   }
-  foreach(var pair in new[]{new[]{"DrawableLine","MyOnHoverTrigger","UnityEngine.EdgeCollider2D"},new[]{"DrawableShape","OnHoverTrigger","UnityEngine.PolygonCollider2D"},new[]{"DrawableDisc","MyOnHoverTrigger","UnityEngine.CircleCollider2D"},new[]{"DrawModule","BackgroundColor","UnityEngine.Color"},new[]{"LayerDrawModule","Layers","UnityEngine.RectTransform[]"},new[]{"ScrollBrushSize","slider","UnityEngine.UI.Slider"},new[]{"DrawModule","DrawingToolHub","DrawingToolHub"},new[]{"DrawingToolHub","RGBSelectorButton","UnityEngine.UI.Button"},new[]{"DrawInput","LastInputMode","DrawInput+InputMode"},new[]{"DrawModule","SortingLayerForSpawnLines","DrawHelpers+SortLayerType"}})
+  foreach(var pair in new[]{new[]{"DrawableLine","MyOnHoverTrigger","UnityEngine.EdgeCollider2D"},new[]{"DrawableShape","OnHoverTrigger","UnityEngine.PolygonCollider2D"},new[]{"DrawableDisc","MyOnHoverTrigger","UnityEngine.CircleCollider2D"},new[]{"DrawModule","BackgroundColor","UnityEngine.Color"},new[]{"LayerDrawModule","Layers","UnityEngine.RectTransform[]"},new[]{"ScrollBrushSize","slider","UnityEngine.UI.Slider"},new[]{"ShapeCreator","DrawModule","DrawModule"},new[]{"ShapeCreator","poly","Shapes.Polygon"},new[]{"DrawModule","DrawingToolHub","DrawingToolHub"},new[]{"DrawingToolHub","RGBSelectorButton","UnityEngine.UI.Button"},new[]{"DrawInput","LastInputMode","DrawInput+InputMode"},new[]{"DrawModule","SortingLayerForSpawnLines","DrawHelpers+SortLayerType"}})
   {
    var field=assembly.GetType(pair[0]).GetField(pair[1],BindingFlags.Instance|BindingFlags.Static|BindingFlags.NonPublic|BindingFlags.Public);
    if(field==null||field.FieldType.FullName!=pair[2])throw new Exception("Picker field mismatch: "+string.Join("/",pair));
@@ -47,6 +47,6 @@ class Program
   if(mod.GetType("Huixing.Artist.OnlineSkins")!=null||mod.GetType("Huixing.Artist.SkinService")!=null)throw new Exception("Cancelled skin service still compiled");
   Console.WriteLine(results.Count+" production hook signatures verified by reflection-only metadata; game code not executed.");
   var urp=Assembly.ReflectionOnlyLoadFrom(Path.Combine(game,"Unity.RenderPipelines.Universal.Runtime.dll")).GetType("UnityEngine.Rendering.Universal.UniversalRenderer");foreach(string name in new[]{"opaqueLayerMask","transparentLayerMask","prepassLayerMask"})if(urp.GetProperty(name,BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic)==null)throw new Exception("Canvas renderer property missing: "+name);
-  Console.WriteLine("10 picker/brush/palette/mode fields and 3 canvas-render properties verified; cancelled skin services absent.");
+  Console.WriteLine("12 picker/brush/palette/mode fields and 3 canvas-render properties verified; cancelled skin services absent.");
  }
 }

@@ -6,6 +6,7 @@ public class DrawModule{public static Counter BrushSize=new Counter();public int
 public class Counter{public int Value=10;}
 public class ComplexInput{public bool Empty,IsMouseInput;public UnityEngine.InputSystem.Key KeyCode;}
 public static class KeyboardConfiguration{public enum ShortcutType{Brush,FillTool,ShapeTool,DropperTool,Eraser,MultiEraser,EraseAll,SetBGColor,Chat,UndoStroke,RedoStroke,IncreaseBrushSize,DecreaseBrushSize,PALineTool,ContentModeration}public static Dictionary<ShortcutType,ComplexInput> Keys=new Dictionary<ShortcutType,ComplexInput>();public static int Reads;public static ComplexInput CurrentSetKey(ShortcutType key){Reads++;return Keys.TryGetValue(key,out var value)?value:null;}}
+public class ChainDrawModule:DrawModule{}public static class MenuGameSettings_D{public static PressureFlag UsePenPressure=new PressureFlag();}public class PressureFlag{public bool Value;}
 public class LayerDrawModule:DrawModule{}public class LobbyDrawModule:LayerDrawModule{}public enum DrawingToolTrigger{Button}
 namespace Huixing.Artist
 {
@@ -20,10 +21,10 @@ namespace Huixing.Artist
   internal void TogglePalette(){PaletteOpen=!PaletteOpen;}internal WorkShim Work=new WorkShim();
   internal static bool LoadPng(Texture2D t,byte[] b){t.Data=b;return true;}
  }
- internal static class GameAccess
- {internal static DrawModule Module=new DrawModule();internal static bool Ready=false,Idle=false,Typing=false;internal static string Mode="inert";internal static Vector2 Pointer=Vector2.zero;internal static bool KeyDown(string binding)=>KeyboardInput.Buffer.Down(binding);internal static bool KeyHeld(string binding){if(!Enum.TryParse(binding,out UnityEngine.InputSystem.Key key))return false;return UnityEngine.InputSystem.Keyboard.current?[key]?.isPressed??false;}internal static bool Ctrl=>KeyHeld("LeftCtrl")||KeyHeld("RightCtrl")||KeyboardInput.Buffer.Frame.Any(p=>p.Control);internal static bool Shift=>KeyHeld("LeftShift")||KeyHeld("RightShift")||KeyboardInput.Buffer.Frame.Any(p=>p.Shift);internal static void SetBrush(int size){DrawModule.BrushSize.Value=size;}internal static void SelectLayer(int i){Module.SelectedLayer=i;}internal static void SetVisible(int i,bool v){}internal static bool Visible(int i)=>true;internal static void FillAt(Vector2 p,Color c){}}
+ internal static partial class GameAccess
+ {internal static DrawModule Module=new DrawModule();internal static bool Ready=false,Idle=false,Typing=false;internal static string Mode="inert";internal static Vector2 Pointer=Vector2.zero;internal static void SetBrush(int size){DrawModule.BrushSize.Value=size;}internal static bool FailSelect;internal static int LayerSelections;internal static void SelectLayer(int i){if(FailSelect)throw new Exception("synthetic layer error");Module.SelectedLayer=i;LayerSelections++;}internal static void SetVisible(int i,bool v){}internal static bool Visible(int i)=>true;internal static void FillAt(Vector2 p,Color c){}}
  internal static partial class HookMethods{static ArtistPlugin P=>ArtistPlugin.Instance;internal static void TestBindingsChanged()=>BindingsChanged();internal static bool TestPalette(ref int index){bool result=true;PaletteShortcut(ref result,ref index);return result;}}
- internal class ViewShim{internal bool Immersed,FullScreen,FullScreenWanted;internal void ZoomAt(float f,Vector2 p){}internal void Reset(){}}
+ internal class ViewShim{internal bool Immersed,FullScreen,FullScreenWanted;internal void ZoomAt(float f,Vector2 p){}internal void SetImmersive(bool b,Settings s){Immersed=b;}internal void Reset(){}}
  internal class CaptureShim{internal bool Replaying;internal string ReplayProgress="",Root="inert";internal string[] Files=new string[0];internal void CancelReplay(){}internal void Capture(string title){}internal void BeginCapture(string title){}internal void Refresh(){}internal void Delete(HashSet<string> s){}internal string Name(string p)=>System.IO.Path.GetFileNameWithoutExtension(p);internal void Replay(string f){}}
  internal class WorkShim{internal bool Busy;internal string Progress="";internal void AbortAll(){Busy=false;}}
  internal class SkinShim{internal Dictionary<string,Theme> Themes=new Dictionary<string,Theme>();internal string[] Errors=new string[0];internal string Root="inert";internal void Import(string path){}internal void Refresh(){}}

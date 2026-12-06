@@ -43,10 +43,20 @@ namespace Huixing.Artist
             if(Keys==null)Keys=new Settings().Keys;
             var defaults=new Settings().Keys;
             foreach(var entry in defaults)
-                if(!Keys.TryGetValue(entry.Key,out var binding)||!ValidBinding(binding)||entry.Key!="menu"&&binding.Equals("F6",StringComparison.OrdinalIgnoreCase))Keys[entry.Key]=entry.Value;
+                if(!Keys.TryGetValue(entry.Key,out var binding)||!ValidAssistantBinding(entry.Key,binding))Keys[entry.Key]=entry.Value;
             foreach(var key in Keys.Keys.Where(k=>!defaults.ContainsKey(k)).ToArray())Keys.Remove(key);
             if(Theme!="星夜"&&Theme!="晨光"&&Theme!="海盐")Theme="星夜";
             if(!IsHex(FixedColor,6))FixedColor="#C5B1FF";if(!IsHex(HighlightColor,8))HighlightColor="#49366D80";
+        }
+        public static bool ValidAssistantBinding(string action,string value)
+        {
+            if(!ValidBinding(value))return false;
+            string key=value.Split('+').Last();
+            if(new[]{"None","Tab","Escape","LeftCtrl","RightCtrl","LeftAlt","RightAlt","LeftMeta","RightMeta","ContextMenu"}.Contains(key,StringComparer.OrdinalIgnoreCase)||key.StartsWith("Digit",StringComparison.OrdinalIgnoreCase))return false;
+            if(key.Equals("F6",StringComparison.OrdinalIgnoreCase)&&action!="menu")return false;
+            if(key.EndsWith("Shift",StringComparison.OrdinalIgnoreCase)&&action!="menu"&&action!="straight")return false;
+            // Ctrl is the save operation for presets, never their recall key.
+            return !(action.StartsWith("brush",StringComparison.Ordinal)&&value.StartsWith("Ctrl+",StringComparison.Ordinal));
         }
         static bool ValidBinding(string value)
         {

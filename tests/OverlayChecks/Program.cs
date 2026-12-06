@@ -130,7 +130,7 @@ static class Program
    var target=(U.RectTransform)frame.transform;target.anchoredPosition=new U.Vector2(-900,500);OverlayDrag.ClampToCanvas(root.GetComponent<U.Canvas>(),target);
    Check(target.anchoredPosition.x==0&&target.anchoredPosition.y==0,"drag clamping ignores tall clipped scroll children");
    Check(U.GameObject.All.Where(g=>!g.Dead&&g.transform.parent==null).All(g=>g==root),"all overlay objects belong to the independent canvas");
-   InputChecks.Run(Check,owner,overlay,output);
+  InputChecks.Run(Check,owner,overlay,output);
   }
   File.WriteAllText(Path.Combine(output,"report.json"),JsonConvert.SerializeObject(new{ok=true,checks=checks.Count,details=checks,production_ui_builder=true,host="inert uGUI layout/event shim",unity_runtime_loaded=false,visible_window_opened=false,game_started=false,os_input=false},Formatting.Indented));
   Console.WriteLine(checks.Count+" overlay layout/event checks passed. Inert host; Unity rendering/input still requires user testing.");
@@ -169,4 +169,3 @@ static class Program
   foreach(var child in go.transform.Children.ToArray())Paint(g,child.gameObject,x,y);g.Restore(state);
  }
 }
-

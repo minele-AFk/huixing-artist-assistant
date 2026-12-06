@@ -28,7 +28,7 @@ static class LayerChecks
   check(Math.Abs(fullRect.anchoredPosition.x+fullRect.rect.width)<.01f,"expanding near right edge keeps complete layer panel on screen");
   owner.ToggleLayerWindow();overlay.Update();motion.delta=new Vector2(-30*scale,-10*scale);drag.OnBeginDrag(motion);drag.OnDrag(motion);drag.OnEndDrag(motion);var dragged=fullRect.anchoredPosition;
   restore.GetComponent<Button>().onClick.Invoke();overlay.Update();check(Math.Abs(fullRect.anchoredPosition.x-dragged.x)<.01f&&Math.Abs(fullRect.anchoredPosition.y-dragged.y)<.01f,"expanded panel follows dragged compact entry position");
-  owner.Settings.LayerWindow=false;overlay.Update();check(restore.activeSelf&&!panel.activeSelf,"disabled layer-window display still offers compact restore while master is on");
+  owner.Settings.LayerWindow=true;owner.Settings.LayerMinimized=false;overlay.Update();check(panel.activeSelf&&!restore.activeSelf,"layer window is visibly expanded before keyboard collapse test");owner.Settings.LayerWindow=false;owner.Settings.LayerMinimized=false;overlay.Update();check(restore.activeSelf&&!panel.activeSelf,"disabled layer-window display still offers compact restore while master is on");
   Tap(Key.Backquote);owner.ProcessLayerShortcuts();overlay.Update();check(panel.activeSelf&&owner.Settings.LayerWindow&&!owner.Settings.LayerMinimized,"backquote restores both hidden display and minimized state");
   int saves=owner.Saves;Tap(Key.Backquote);owner.ProcessLayerShortcuts();overlay.Update();check(restore.activeSelf&&owner.Saves>saves,"keyboard collapse persists state and retains restore entry");
   GameAccess.Idle=false;owner.EditingBusy=true;Tap(Key.Backquote);owner.ProcessLayerShortcuts();check(!owner.Settings.LayerMinimized,"layer window can expand while geometry is processing");owner.EditingBusy=false;GameAccess.Idle=true;
@@ -80,7 +80,7 @@ static class LayerChecks
   Plain();Tap(Key.Digit1);GameAccess.Idle=false;int allowed=0;check(HookMethods.TestPalette(ref allowed),"native-first shortcut is allowed when line was still active");
   GameAccess.Idle=true;selected=GameAccess.Module.SelectedLayer;owner.ProcessLayerShortcuts();check(GameAccess.Module.SelectedLayer==selected,"later line completion cannot make the same key both color and layer");
   Plain();Tap(Key.Digit3);owner.ProcessLayerShortcuts();GameAccess.Idle=false;int claimed=2;check(!HookMethods.TestPalette(ref claimed),"layer-first claim still suppresses native color if edit state changes within frame");GameAccess.Idle=true;
-  Plain();owner.Settings.Keys["layers"]="J";owner.Settings.LayerWindow=false;Tap(Key.J);owner.ProcessLayerShortcuts();check(owner.Settings.LayerWindow&&!owner.Settings.LayerMinimized,"rebound layer shortcut can reopen a hidden window");owner.Settings.Keys["layers"]="Backquote";
+  Plain();owner.Settings.Keys["layers"]="X";owner.Settings.LayerWindow=false;Tap(Key.X);owner.ProcessLayerShortcuts();check(owner.Settings.LayerWindow&&!owner.Settings.LayerMinimized,"rebound layer shortcut can reopen a hidden window");owner.Settings.Keys["layers"]="Backquote";
   Plain();GameAccess.Ready=GameAccess.Idle=false;
  }
 }

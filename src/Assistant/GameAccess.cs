@@ -11,7 +11,7 @@ using TMPro;
 
 namespace Huixing.Artist
 {
-    internal static class GameAccess
+    internal static partial class GameAccess
     {
         internal static DrawModule Module=>DrawModule.DrawModuleInstance;
         internal static readonly System.Reflection.FieldInfo LiveLine=AccessTools.Field(typeof(DrawModule),"LineInProgress");
@@ -34,24 +34,20 @@ namespace Huixing.Artist
             get
             {
                 if(IngameChat.Instance!=null&&IngameChat.Instance.ChatIsSelected)return true;
+                return InputOwnership.IsTextInputFocused(EventSystem.current?.currentSelectedGameObject);
+            }
+        }
+        internal static bool RepairStaleInputSelection()=>InputOwnership.RepairStaleSelection();
+        internal static bool SelectedUiActive
+        {
+            get
+            {
                 var selected=EventSystem.current?.currentSelectedGameObject;
-                return selected!=null&&((selected.GetComponent<TMP_InputField>()?.isFocused??false)||(selected.GetComponent<UnityEngine.UI.InputField>()?.isFocused??false));
+                return selected!=null&&selected.activeInHierarchy;
             }
         }
         internal static bool Idle=>Ready&&!(ArtistPlugin.Instance?.EditingBusy??false)&&LiveLine.GetValue(Module)==null&&(Module.GetState().ShapeInProgress==null||Module.GetState().ShapeInProgress.ShapeCreator.Finished);
         internal static Vector2 Pointer=>Mouse.current==null?Vector2.zero:Mouse.current.position.ReadValue();
-        internal static bool KeyHeld(string name)
-        {
-            if(Keyboard.current==null)return false;
-            var parts=name.Split('+');Key key;if(!Enum.TryParse(parts.Last(),true,out key))return false;
-            return Keyboard.current[key].isPressed&&(parts.Length==1||(parts[0]=="Ctrl"?Ctrl:Shift));
-        }
-        internal static bool KeyDown(string name)
-        {
-            return KeyboardInput.Buffer.Down(name);
-        }
-        internal static bool Ctrl=>Keyboard.current!=null&&(Keyboard.current.leftCtrlKey.isPressed||Keyboard.current.rightCtrlKey.isPressed)||KeyboardInput.Buffer.Frame.Any(p=>p.Control);
-        internal static bool Shift=>Keyboard.current!=null&&(Keyboard.current.leftShiftKey.isPressed||Keyboard.current.rightShiftKey.isPressed)||KeyboardInput.Buffer.Frame.Any(p=>p.Shift);
         internal static bool Visible(int layer)
         {
             var m=Module as LayerDrawModule;if(m==null)return true;

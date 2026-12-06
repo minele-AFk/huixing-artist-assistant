@@ -13,7 +13,7 @@ namespace UnityEngine
  }
  public class Component:Object
  {
-  public GameObject gameObject;public Transform transform=>gameObject.transform;
+  public GameObject gameObject;public Transform transform=>gameObject.transform;public bool enabled=true;public bool isActiveAndEnabled=>enabled&&gameObject!=null&&gameObject.activeInHierarchy;
   public T GetComponent<T>() where T:class=>gameObject.GetComponent<T>();
   public T GetComponentInChildren<T>() where T:class=>GetComponentsInChildren<T>(true).FirstOrDefault();
   public T GetComponentInParent<T>() where T:class=>GetComponent<T>()??transform.parent?.GetComponentInParent<T>();
@@ -23,7 +23,7 @@ namespace UnityEngine
  public class GameObject:Object
  {
   internal static List<GameObject> All=new List<GameObject>();internal List<Component> Components=new List<Component>();
-  public bool activeSelf=true;public Transform transform;
+  public bool activeSelf=true;public bool activeInHierarchy{get{for(var node=this;node!=null;node=node.transform?.parent?.gameObject)if(!node.activeSelf)return false;return true;}}public Transform transform;
   public GameObject(string name,params Type[] types)
   {this.name=name;All.Add(this);AddComponent(typeof(RectTransform));foreach(var type in types)if(type!=typeof(RectTransform))AddComponent(type);}
   public Component AddComponent(Type t){var c=(Component)Activator.CreateInstance(t,true);c.gameObject=this;Components.Add(c);if(c is Transform tr)transform=tr;return c;}
@@ -86,23 +86,24 @@ namespace UnityEngine.UI
  public class RawImage:Graphic{public Texture2D texture;}
  public class Text:Graphic{public Font font;public int fontSize;public string text="";public bool supportRichText;public TextAnchor alignment;public HorizontalWrapMode horizontalOverflow;public FontStyle fontStyle;public float preferredWidth=>(text??"").Sum(c=>c>255?fontSize:fontSize*.55f);}
  public struct ColorBlock{public Color normalColor,highlightedColor,pressedColor,selectedColor;}
- public class Selectable:Component{public enum Transition{None}public Transition transition;public Graphic targetGraphic;}
+ public class Selectable:Component{public enum Transition{None}public Transition transition;public Graphic targetGraphic;public bool interactable=true;}
  public class Button:Selectable{public Event onClick=new Event();public ColorBlock colors;}
  public class Toggle:Selectable{public Graphic graphic;public bool isOn;public Event<bool> onValueChanged=new Event<bool>();public void SetIsOnWithoutNotify(bool v){isOn=v;}}
  public class Slider:Selectable
  {public RectTransform fillRect,handleRect;public float minValue,maxValue;public bool wholeNumbers;public Event<float> onValueChanged=new Event<float>();public void SetValueWithoutNotify(float v){float t=(v-minValue)/(maxValue-minValue);fillRect.anchorMin=Vector2.zero;fillRect.anchorMax=new Vector2(t,1);handleRect.anchorMin=handleRect.anchorMax=new Vector2(t,.5f);}}
  public class Scrollbar:Selectable{public enum Direction{BottomToTop}public RectTransform handleRect;public Direction direction;}
+ public class InputField:Selectable{public bool isFocused;public string text="";public Event<string> onEndEdit=new Event<string>();}
  public class ScrollRect:Component{public enum MovementType{Clamped}public enum ScrollbarVisibility{AutoHide}public RectTransform viewport,content;public bool horizontal,vertical;public float scrollSensitivity,verticalNormalizedPosition;public MovementType movementType;public Scrollbar verticalScrollbar;public ScrollbarVisibility verticalScrollbarVisibility;}
  public class RectMask2D:Component{}public class Shadow:Component{public Color effectColor;public Vector2 effectDistance;}
  public class CanvasScaler:Component{public enum ScaleMode{ConstantPixelSize}public ScaleMode uiScaleMode;public float scaleFactor=1;}
- public class GraphicRaycaster:Component{public bool enabled;public void Raycast(PointerEventData d,List<RaycastResult> r){}}
+ public class GraphicRaycaster:Component{public void Raycast(PointerEventData d,List<RaycastResult> r){}}
 }
 namespace TMPro
 {
  using UnityEngine;using UnityEngine.UI;
  public enum TextWrappingModes{NoWrap}public enum TextAlignmentOptions{MidlineLeft}public class TMP_FontAsset:Object{public Face faceInfo=new Face();}public class Face{public string familyName="test font";}
  public class TextMeshProUGUI:Graphic{public TMP_FontAsset font;public float fontSize;public TextWrappingModes textWrappingMode;public TextAlignmentOptions alignment;}
- public class TMP_InputField:Selectable{public RectTransform textViewport;public TextMeshProUGUI textComponent;public string text;public int characterLimit;public bool richText;public Graphic placeholder;public Color caretColor;public Event<string> onEndEdit=new Event<string>();public void SetTextWithoutNotify(string s){text=s;}}
+ public class TMP_InputField:Selectable{public RectTransform textViewport;public TextMeshProUGUI textComponent;public string text;public int characterLimit;public bool richText;public Graphic placeholder;public Color caretColor;public bool isFocused;public Event<string> onEndEdit=new Event<string>();public void SetTextWithoutNotify(string s){text=s;}}
 }
 namespace UnityEngine.EventSystems
 {

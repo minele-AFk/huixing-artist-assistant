@@ -12,7 +12,7 @@ namespace Huixing.Artist
     // The entire UI belongs to this canvas; native game UI is never restyled.
     internal sealed class OverlayPanel:IDisposable
     {
-        const string Version="0.2.3";
+        const string Version="0.2.5";
         readonly ArtistPlugin owner;readonly GameObject root,main,layerPanel,layerRestore,palettePanel;readonly GraphicRaycaster raycaster;readonly Text layerRestoreText,layerCollapseText;
         readonly RectTransform content;RectTransform layout;readonly Text status,pageTitle;readonly Font font;readonly TMP_FontAsset inputFont;readonly ScrollRect scroll;
         readonly Button[] navigation=new Button[7];readonly TMP_InputField finder;readonly OverlayVisuals visuals;
@@ -316,10 +316,10 @@ namespace Huixing.Artist
         }
         void About()
         {
-            Heading("绘星画师助手 0.2.3");Note("独立游戏内浮层。原有游戏界面不重排、不替换。整合到绘星的工作尚未开展。",70);
+            Heading("绘星画师助手 0.2.5");Note("独立游戏内浮层。原有游戏界面不重排、不替换。整合到绘星的工作尚未开展。",70);
             Note("本次更新：独立矢量填色与缓存、后台压感及整体编辑、窗口防抖、完整原生调色盘、画布独立缩放和后台快照。",80);
             Note("接口挂接："+owner.Hooks.Count+"；多人、数位笔与连续手绘的验收状态见发行目录中的功能说明。");
-            Command("复制诊断信息",()=>GUIUtility.systemCopyBuffer="绘星画师助手 0.2.3\n"+owner.Status+"\n键盘事件="+KeyboardInput.Events+"；最近按键="+KeyboardInput.Last+"\n模式="+GameAccess.Mode+"\n接口="+string.Join(",",owner.Hooks));
+            Command("复制诊断信息",()=>GUIUtility.systemCopyBuffer="绘星画师助手 0.2.5\n"+owner.Status+"\n键盘事件="+KeyboardInput.Events+"；最近按键="+KeyboardInput.Last+"\n模式="+GameAccess.Mode+"\n接口="+string.Join(",",owner.Hooks));
             foreach(var hook in owner.Hooks)Note(hook,28);
         }
         void Confirm(string message,Action action)

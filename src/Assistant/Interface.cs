@@ -58,7 +58,7 @@ namespace Huixing.Artist
             if(View.Minimap!=null)GUI.DrawTexture(miniRect,View.Minimap,ScaleMode.StretchToFill);
             var area=View.VisibleArea();var box=new Rect(miniRect.x+miniRect.width*area.x,miniRect.y+miniRect.height*(1-area.yMax),miniRect.width*area.width,miniRect.height*area.height);
             var color=GUI.color;GUI.color=new Color(.8f,.65f,1);GUI.DrawTexture(new Rect(box.x,box.y,box.width,2),Texture2D.whiteTexture);GUI.DrawTexture(new Rect(box.x,box.yMax-2,box.width,2),Texture2D.whiteTexture);GUI.DrawTexture(new Rect(box.x,box.y,2,box.height),Texture2D.whiteTexture);GUI.DrawTexture(new Rect(box.xMax-2,box.y,2,box.height),Texture2D.whiteTexture);GUI.color=color;
-            if(!MouseThrough&&Mouse.current!=null&&Mouse.current.leftButton.isPressed)
+            if(Application.isFocused&&Recording==null&&!GameAccess.Typing&&!EditingBusy&&!MouseThrough&&Mouse.current!=null&&Mouse.current.leftButton.isPressed)
             {var point=GameAccess.Pointer/UiScale;point.y=UiHeight-point.y;if(miniRect.Contains(point))View.CenterAt((point.x-miniRect.x)/miniRect.width,1-(point.y-miniRect.y)/miniRect.height);}
         }
         internal string KeyLabel(string key)

@@ -152,6 +152,7 @@ namespace Huixing.Artist
     internal static partial class HookMethods
     {
         static ArtistPlugin P=>ArtistPlugin.Instance;static bool Enabled=>DrawingHooks.Active;
+        static bool ManualInputAvailable=>P!=null&&P.Compatible&&Application.isFocused&&P.Recording==null&&!GameAccess.Typing&&!P.OverUi&&!P.EditingBusy;
         static int sequence;
         static void DrawingChanged(){if(P!=null)P.DrawingRevision++;}
         static void BeforeDrawableColor(DrawableElement __instance,out Color __state){__state=__instance.RGBColor;}
@@ -211,7 +212,7 @@ namespace Huixing.Artist
         static bool Primary(ref bool __result)
         {
             if(P==null||!P.Compatible)return true;
-            if(P.OverUi||P.Captures.Replaying||P.Work.BlocksDrawing||P.View.Zoom>1&&GameAccess.Ctrl){__result=false;return false;}return true;
+            if(!Application.isFocused||P.Recording!=null||GameAccess.Typing||P.OverUi||P.Captures.Replaying||P.Work.BlocksDrawing||P.View.Zoom>1&&GameAccess.Ctrl){__result=false;return false;}return true;
         }
         static bool SetColor(DrawModule __instance,Color c)
         {
@@ -232,7 +233,7 @@ namespace Huixing.Artist
         {FillPosition(__instance,ref firstPoint);return !Enabled||!P.Work.Fill(__instance,firstPoint);}
         static bool Erase(SelectiveLineErase __instance)
         {
-            if(!Enabled||!P.Settings.ContinuousErase||!GameAccess.Ready||GamePause.Paused||Mouse.current==null||!Mouse.current.leftButton.isPressed)return true;
+            if(!Enabled||!P.Settings.ContinuousErase||!GameAccess.Ready||!ManualInputAvailable||GamePause.Paused||Mouse.current==null||!Mouse.current.leftButton.isPressed)return true;
             var type=__instance.GetType().BaseType;bool hovered=(bool)AccessTools.Field(type,"mouseIsOverLine").GetValue(__instance);
             if(!hovered)return true;var drawable=AccessTools.Field(type,"myDrawable").GetValue(__instance) as DrawableElement;
             if(drawable!=null&&__instance.enabled&&GameAccess.Module.ActiveDrawTool==DrawModule.DrawTool.Eraser)
@@ -240,7 +241,9 @@ namespace Huixing.Artist
         }
         static bool Polygon(ShapeCreator __instance)
         {
-            if(!Enabled||!P.Settings.FreePolygon||!GameAccess.Ready)return true;
+            if(!Enabled||!P.Settings.FreePolygon)return true;
+            if(!ManualInputAvailable||!GameAccess.Ready||GamePause.Paused)return false;
+            if(!ReferenceEquals(AccessTools.Field(typeof(ShapeCreator),"DrawModule").GetValue(__instance),GameAccess.Module))return false;
             if(!GameAccess.Module.GetWorldCoordsIfOverDrawSurface(out var point)||!DrawModule.IsDirectlyOverDrawSurface())return true;
             var field=AccessTools.Field(typeof(ShapeCreator),"poly");var poly=field.GetValue(__instance) as Shapes.Polygon;
             if(poly==null||poly.points.Count<1)return true;poly.points[poly.points.Count-1]=point;poly.meshOutOfDate=true;
@@ -270,14 +273,23 @@ namespace Huixing.Artist
         static bool EnhancedDropper=>Enabled&&GameAccess.Ready&&P.Settings.Picker&&P.Settings.UnlockPicker&&!P.View.FullScreen;
         static bool DropperUpdate()=>!EnhancedDropper;
         static bool NativeDropper(DrawModule __instance)
-        {if(!EnhancedDropper||__instance.ActiveDrawTool!=DrawModule.DrawTool.Dropper)return true;P.PickNative(__instance);return false;}
+        {
+            if(!EnhancedDropper||__instance.ActiveDrawTool!=DrawModule.DrawTool.Dropper)return true;
+            if(ManualInputAvailable&&!GamePause.Paused&&DrawInput.GetPrimaryDown())P.PickNative(__instance);
+            return false;
+        }
         static bool ScrollBrush(ScrollBrushSize __instance)
         {
             bool extend=P!=null&&P.Compatible&&P.Settings.BrushWheel&&GameAccess.Ready;
             Huixing.Artist.BrushRange.Apply(__instance,extend);
             if(P==null||!GameAccess.Ready||Mouse.current==null||Mouse.current.scroll.ReadValue().y==0)return true;
-            // A wheel tick belongs to either brush adjustment or camera zoom.
-            return !(P.EditingBusy||P.OverUi||GameAccess.Typing||P.Settings.BrushWheel||P.Settings.Zoom&&GameAccess.Ctrl);
+            // Consume the wheel together with its real preference update;
+            // suppressing native input alone used to silently swallow it.
+            if(!P.Compatible)return true;
+            if(P.EditingBusy||P.OverUi||GameAccess.Typing)return false;
+            if(P.Settings.Zoom&&GameAccess.Ctrl)return false;
+            if(P.Settings.BrushWheel){P.ProcessBrushWheel();return false;}
+            return true;
         }
         static bool Awards(EndingAccoladeManager __instance)
         {

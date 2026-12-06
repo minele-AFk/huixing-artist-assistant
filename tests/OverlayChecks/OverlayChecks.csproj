@@ -7,4 +7,5 @@
  <ItemGroup><Compile Include="..\..\src\Assistant\MenuInput.cs" Link="Production\MenuInput.cs"/></ItemGroup>
   <ItemGroup><Compile Include="..\..\src\Assistant\LayerInput.cs" Link="Production\LayerInput.cs"/></ItemGroup>
   <ItemGroup><Compile Include="..\..\src\Assistant\ShortcutSafety.cs" Link="Production\ShortcutSafety.cs"/></ItemGroup>
+<ItemGroup><Compile Include="../../src/Assistant/InputOwnership.cs" Link="Production/InputOwnership.cs"/><Compile Include="../../src/Assistant/KeyboardBindings.cs" Link="Production/KeyboardBindings.cs"/><Compile Include="../../src/Assistant/ShortcutRecording.cs" Link="Production/ShortcutRecording.cs"/><Compile Include="../../src/Assistant/DrawingShortcutActions.cs" Link="Production/DrawingShortcutActions.cs"/></ItemGroup>
 </Project>

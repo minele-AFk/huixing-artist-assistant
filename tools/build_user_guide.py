@@ -3,7 +3,7 @@ from pathlib import Path
 from html import escape as e
 import argparse
 root=Path(__file__).resolve().parents[1]
-parser=argparse.ArgumentParser();parser.add_argument('--version',default='0.2.3');args=parser.parse_args();version=args.version
+parser=argparse.ArgumentParser();parser.add_argument('--version',default='0.2.5');args=parser.parse_args();version=args.version
 sections=[
 ("brush","画笔与图层",[
 ("图层控制","把线稿、上色、背景分开管理。","绘画工具 → 原生图层控制；点上/中/下层；图层窗展开时按1/2/3选层，按住左Alt再按1/2/3换色。","默认开启。收起/隐藏图层窗后，普通1/2/3恢复原版换色。关闭数字选层也恢复换色；4–9保持原版。"),
@@ -108,7 +108,12 @@ J/K/L：三组粗细。Ctrl+J/K/L：保存当前粗细。
 ''',encoding='utf-8-sig')
 (root/'版本说明.txt').write_text(f'''绘星画师助手 {version}
 
-本版修复：图层窗收起或隐藏后立即停止接管1/2/3，恢复原版换色。
+本版修复：松键未清除导致第二次按键失灵、图层吞键、额外修饰键串键、失焦返回幽灵键、预设顺序、吸管悬停误取色和快捷键录入。
+原生吸管现在只在点击时取色；聊天/录入/失焦时不处理助手绘画快捷动作。
+Tab、数字及F6保留；Alt/Win不支持录入，Ctrl用于保存预设。
+保留普通滚轮的真实笔宽更新与同帧去重。
+在可绘画画布内滚动增减1–99；Ctrl+滚轮仍只缩放，UI/输入/任务占用时不改笔宽。
+保留图层窗收起或隐藏后立即停止接管1/2/3，恢复原版换色。
 展开且数字选层开启时，普通1/2/3选层，按住左Alt再按1/2/3换色。
 原版Tab玩家列表不受影响。
 保留Ctrl+滚轮缩放、普通滚轮粗细、J/K/L预设与Ctrl保存的分工。
