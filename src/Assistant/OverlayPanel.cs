@@ -77,7 +77,7 @@ namespace Huixing.Artist
                     int index=2-i;float top=-48-i*54;
                     var b=Button(layer,LayerName(index),12,top,100,42,()=>owner.Run(()=>{GameAccess.SelectLayer(index);Update();}));layerLabels[index]=b.GetComponentInChildren<Text>();
                     layerVisible[index]=Toggle(layer,"显示",120,top,100,42,true,v=>owner.Run(()=>GameAccess.SetVisible(index,v)));
-                    Button(layer,"清空",234,top,64,42,()=>Confirm("只清空 "+LayerName(index)+"？其他层保留。",()=>{GameAccess.SelectLayer(index);GameAccess.Module.ExecuteClear(DrawingToolTrigger.Button,true);}));
+                    Button(layer,"清空",234,top,64,42,()=>Confirm("只清空 "+LayerName(index)+"？其他层保留。",()=>{GameAccess.ClearLayer(index);}));
                 }
                 Label(layer,"1–3 选层 · 左Alt + 1–3 换色",12,-211,286,24,12,Tone.Muted);
                 var restore=Button(root.transform,"展开图层",0,0,150,38,owner.ToggleLayerWindow);
@@ -333,6 +333,7 @@ namespace Huixing.Artist
             if(Time.frameCount<=blockUntil)return true;if(EventSystem.current==null||Mouse.current==null)return false;
             var data=new PointerEventData(EventSystem.current){position=Mouse.current.position.ReadValue()};hits.Clear();raycaster.Raycast(data,hits);return hits.Count>0;
         }
+        internal bool LayerShortcutBlocked=>root.GetComponentsInChildren<RectTransform>(false).Any(t=>t.gameObject.name=="助手确认遮罩");
         internal void Update()
         {
             bool captureBusy=owner.Captures.Replaying,workBusy=owner.Work.Busy;
@@ -354,7 +355,7 @@ namespace Huixing.Artist
             if(owner.PaletteOpen&&!wasPalette)
             {var rect=(RectTransform)palettePanel.transform;var size=((RectTransform)root.transform).rect.size;var point=GameAccess.Pointer/root.GetComponent<Canvas>().scaleFactor;rect.anchoredPosition=new Vector2(Mathf.Clamp(point.x,0,size.x-325),-Mathf.Clamp(size.y-point.y,0,size.y-190));}wasPalette=owner.PaletteOpen;
             main.SetActive(owner.Menu&&!(owner.View.Immersed&&S.HidePanels));palettePanel.SetActive(owner.PaletteOpen&&S.PopupPalette&&GameAccess.Ready&&!owner.EditingBusy);
-            bool layerEnabled=GameAccess.Ready&&GameAccess.Module is LayerDrawModule&&S.Layers&&!(owner.View.Immersed&&S.HidePanels);
+            bool layerEnabled=GameAccess.Ready&&GameAccess.SupportsLayers&&S.Layers&&!(owner.View.Immersed&&S.HidePanels);
             bool layers=layerEnabled&&owner.LayerWindowExpanded;
             if(layers&&!layerPanel.activeSelf)OverlayDrag.ClampToCanvas(root.GetComponent<Canvas>(),(RectTransform)layerPanel.transform);
             layerPanel.SetActive(layers);layerRestore.SetActive(layerEnabled&&!layers);

@@ -23,7 +23,7 @@ namespace Huixing.Artist
             {
                 if(Module==null||Module!=GameAccess.Module||Module.DrawSurface!=Surface||Module.UndoSystem!=History||Module.SpecialMode!=Mode||!GameAccess.Ready)return false;
                 if(!Fill&&(Preview==null||!GameAccess.Owned(Module).Contains(Preview)||Preview.IsMarkedAsDeleted))return false;
-                if(DrawingId>=0&&(ChainDGPlayer.ChainLocalPlayer==null||!ChainDGPlayer.ChainLocalPlayer.TryGenDrawingId(out int id)||id!=DrawingId))return false;
+                if(!GameAccess.SameDrawing(Module,DrawingId))return false;
                 return true;
             }
         }
@@ -37,20 +37,20 @@ namespace Huixing.Artist
         readonly ConditionalWeakTable<DrawableElement,Group> groups=new ConditionalWeakTable<DrawableElement,Group>();int nextGroup;bool groupOperation;UndoSystem manualHistory;readonly List<IUndo> manualUndo=new List<IUndo>();
         internal int GroupId(DrawableElement e)=>e!=null&&groups.TryGetValue(e,out var group)?group.Id:0;
         internal void BeginGroup(UndoSystem history){if(manualHistory!=null)throw new InvalidOperationException("绘画编辑正在进行");manualHistory=history;manualUndo.Clear();}
-        internal void EndGroup(IEnumerable<DrawableElement> members)
+        internal void EndGroup(IEnumerable<DrawableElement> members,bool register=true)
         {
-            var history=manualHistory;manualHistory=null;if(history!=null&&manualUndo.Count>0)history.AddEvent(new CombinedUndo(manualUndo));manualUndo.Clear();Register(members);
+            var history=manualHistory;manualHistory=null;if(history!=null&&manualUndo.Count>0)history.AddEvent(new CombinedUndo(manualUndo));manualUndo.Clear();if(register)Register(members);
         }
         void Register(IEnumerable<DrawableElement> members)
         {var array=members.Where(e=>e!=null).ToArray();if(array.Length<2)return;var group=new Group{Id=++nextGroup,Members=array};foreach(var e in array){groups.Remove(e);groups.Add(e,group);}}
         internal bool DeleteGroup(DrawModule module,DrawableElement item)
         {
-            if(item==null||groupOperation||!groups.TryGetValue(item,out var group))return false;groupOperation=true;BeginGroup(module.UndoSystem);
+            if(item==null||groupOperation||manualHistory!=null||!groups.TryGetValue(item,out var group))return false;groupOperation=true;BeginGroup(module.UndoSystem);
             try{foreach(var e in group.Members)if(e!=null&&!e.IsMarkedAsDeleted)module.DeletedPrecise(e);}finally{EndGroup(group.Members);groupOperation=false;}return true;
         }
         internal bool RecolorGroup(DrawModule module,DrawableElement item,Color color)
         {
-            if(item==null||groupOperation||!groups.TryGetValue(item,out var group))return false;groupOperation=true;BeginGroup(module.UndoSystem);
+            if(item==null||groupOperation||manualHistory!=null||!groups.TryGetValue(item,out var group))return false;groupOperation=true;BeginGroup(module.UndoSystem);
             try{foreach(var e in group.Members)if(e!=null&&!e.IsMarkedAsDeleted){var old=e.RGBColor;e.SetColor(color);module.OnSendUpdatePrecise(e,old,color);}}finally{EndGroup(group.Members);groupOperation=false;}return true;
         }
         internal bool Busy=>pending.Count>0;internal bool BlocksDrawing=>publishing!=null||pending.Count>=8||pending.Any(e=>e.Fill);internal bool Fallback;
@@ -61,7 +61,7 @@ namespace Huixing.Artist
         {
             var e=new Edit{Module=module,Surface=module.DrawSurface,History=module.UndoSystem,Mode=module.SpecialMode,Layer=module.SelectedLayer,Order=module.SortOrder.GetNextSortOrder(fill),Color=color,Brush=(byte)DrawModule.BrushSize.Value,Fill=fill,Revision=ArtistPlugin.Instance.DrawingRevision};
             e.SortingLayerType=(DrawHelpers.SortLayerType)AccessTools.Field(typeof(DrawModule),"SortingLayerForSpawnLines").GetValue(module);
-            if(module is ChainDrawModule){if(ChainDGPlayer.ChainLocalPlayer==null||!ChainDGPlayer.ChainLocalPlayer.TryGenDrawingId(out int id))throw new InvalidOperationException("当前绘画回合不可用");e.DrawingId=id;}
+            if(!GameAccess.TryDrawingId(module,out e.DrawingId))throw new InvalidOperationException("当前绘画回合不可用");
             return e;
         }
         internal bool Pressure(DrawModule module,DrawableLine preview,IReadOnlyList<Sample> points,double radius)
@@ -74,7 +74,7 @@ namespace Huixing.Artist
         }
         internal bool Fill(DrawModule module,Vector2 point)
         {
-            if(Busy)return true;var p=ArtistPlugin.Instance;if(!p.Settings.Fill||p.View.FullScreen||!(module is LayerDrawModule))return false;
+            if(Busy)return true;var p=ArtistPlugin.Instance;if(!p.Settings.Fill||p.View.FullScreen||!GameAccess.SupportsLayersFor(module))return false;
             var e=Context(module,true,module.GetActiveColorToUse());var strokes=FreezeBoundaries(module);double x=e.Surface.MinX,y=e.Surface.MinY,xx=e.Surface.MaxX,yy=e.Surface.MaxY,gap=p.Settings.GapTolerance;
             e.Task=Task.Run(()=>
             {
@@ -84,8 +84,11 @@ namespace Huixing.Artist
         }
         List<InkPath> FreezeBoundaries(DrawModule module)
         {
-            var result=new List<InkPath>();var p=ArtistPlugin.Instance;var layered=(LayerDrawModule)module;var roots=(RectTransform[])AccessTools.Field(typeof(LayerDrawModule),"Layers").GetValue(layered);
-            IEnumerable<DrawableElement> elements=module is LobbyDrawModule lobby?lobby.GetAllUnhiddenDrawablesFromMulti():roots.SelectMany(root=>root.GetComponentsInChildren<DrawableElement>(false));
+            var result=new List<InkPath>();var p=ArtistPlugin.Instance;
+            IEnumerable<DrawableElement> elements;
+            if(module is LobbyDrawModule lobby)elements=lobby.GetAllUnhiddenDrawablesFromMulti();
+            else if(module is LayerDrawModule layered){var roots=(RectTransform[])AccessTools.Field(typeof(LayerDrawModule),"Layers").GetValue(layered);elements=roots.SelectMany(root=>root.GetComponentsInChildren<DrawableElement>(false));}
+            else elements=GameAccess.Owned(module);
             var seenGroups=new HashSet<Group>();
             double extent=Math.Max(module.DrawSurface.MaxX-module.DrawSurface.MinX,module.DrawSurface.MaxY-module.DrawSurface.MinY),hair=Math.Max(1/VectorGeometry.Scale,extent*1e-7);
             foreach(var e in elements)
@@ -136,7 +139,7 @@ namespace Huixing.Artist
             var m=e.Module;int oldLayer=m.SelectedLayer;var state=m.GetState();var timer=Stopwatch.StartNew();e.Revision=plugin.DrawingRevision;publishing=e;
             try
             {
-                if(m is LayerDrawModule layers&&layers.SelectedLayer!=e.Layer)layers.SetLayer(e.Layer);
+                if(m.SelectedLayer!=e.Layer)GameAccess.SetLayerUnchecked(m,e.Layer);
                 int n=0;while(e.Position<e.Polygons.Count&&n++<16&&timer.ElapsedMilliseconds<4)
                 {
                     var points=e.Polygons[e.Position];var info=new LineInformation{DrawElementType=(byte)(e.Fill?3:2),BrushSize=e.Brush,Color=e.Color.ToHex(),Layer=(sbyte)e.Layer,SortingOrder=(short)e.Order,Ident=DrawableElement.LastIdentifier+1,Owner=(string)AccessTools.Property(typeof(DrawModule),"LocalPlayfabId").GetValue(m,null),Points=points.Select(v=>new SerializableV2((float)v.X,(float)v.Y)).ToArray()};
@@ -152,7 +155,7 @@ namespace Huixing.Artist
             {Fail(e,error.GetBaseException().Message);}
             finally
             {
-                if(m!=null&&m==GameAccess.Module){if(m is LayerDrawModule layers&&layers.SelectedLayer!=oldLayer)layers.SetLayer(oldLayer);m.ActivateTool(state.Tool);m.SetRGBColor(state.RGBColor,true,false,false,false,true);}
+                if(m!=null&&m==GameAccess.Module){if(m.SelectedLayer!=oldLayer)GameAccess.SetLayerUnchecked(m,oldLayer);m.ActivateTool(state.Tool);m.SetRGBColor(state.RGBColor,true,false,false,false,true);}
                 if(pending.Count==0||pending.Peek()!=e)publishing=null;
             }
         }

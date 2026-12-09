@@ -17,7 +17,10 @@ parts=[
  'internal static partial class HookMethods {',
  section('src/Assistant/Hooks.cs','        static bool ManualInputAvailable', '        static int sequence'),
  section('src/Assistant/Hooks.cs','        static bool Polygon(', '        static void Solo('),
- section('src/Assistant/Hooks.cs','        static bool UndoGenerated(', '        static void BeforeClear('),
+ section('src/Assistant/Hooks.cs','        static bool UndoGenerated(', '        static void ModeFinished('),
+ section('src/Assistant/Hooks.cs','        static void ModeFinished(', '        static bool BeforeClear('),
+ section('src/Assistant/Hooks.cs','        static void Solo(', '        static void Chat('),
+ 'internal static void TestModeFinished(DrawModule m,DrawableElement e)=>ModeFinished(m,e);internal static void TestSolo(ref bool value)=>Solo(ref value);',
  section('src/Assistant/Hooks.cs','        static bool Primary(', '        static bool SetColor('),
  section('src/Assistant/Hooks.cs','        static bool EnhancedDropper', '        static bool Awards('),
  'internal static bool TestPolygon(ShapeCreator s)=>Polygon(s);internal static bool TestUndo()=>UndoGenerated();internal static bool TestPrimary(ref bool v)=>Primary(ref v);internal static bool TestScroll(ScrollBrushSize s)=>ScrollBrush(s);internal static bool TestNative(DrawModule m)=>NativeDropper(m);internal static bool TestHover()=>DropperUpdate();}',
@@ -28,5 +31,5 @@ assert 'KeyboardConfiguration.ShortcutType.UndoStroke' not in (root/'src/Assista
 result=subprocess.run(['dotnet','run','--project',str(root/'tests/BehaviorChecks/BehaviorChecks.csproj'),'-c','Release','--verbosity','quiet','--',str(root/f'artifacts/behavior-{version}')],capture_output=True,text=True,encoding='utf-8',timeout=60,creationflags=subprocess.CREATE_NO_WINDOW)
 print(result.stdout);print(result.stderr)
 if result.returncode:raise SystemExit(result.returncode)
-sources=['src/Assistant/BrushWheelInput.cs','src/Assistant/DrawingHooks.cs','src/Assistant/CanvasView.cs','src/Assistant/BrushRange.cs','src/Assistant/SnapshotService.cs','src/Assistant/GameAccess.cs','src/Assistant/Interface.cs','src/Assistant/Hooks.cs','src/Assistant/GeometryWork.cs','src/Assistant/StrokeSmoothing.cs','src/Assistant/NativePalette.cs']
+sources=['src/Assistant/ModeLayers.cs','src/Assistant/SoloStart.cs','src/Assistant/LayerInput.cs','src/Assistant/BrushWheelInput.cs','src/Assistant/DrawingHooks.cs','src/Assistant/CanvasView.cs','src/Assistant/BrushRange.cs','src/Assistant/SnapshotService.cs','src/Assistant/GameAccess.cs','src/Assistant/Interface.cs','src/Assistant/Hooks.cs','src/Assistant/GeometryWork.cs','src/Assistant/StrokeSmoothing.cs','src/Assistant/NativePalette.cs']
 (root/f'artifacts/behavior-{version}/source-hashes.json').write_text(json.dumps({p:hashlib.sha256((root/p).read_bytes()).hexdigest() for p in sources},indent=2),encoding='utf-8')

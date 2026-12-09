@@ -50,13 +50,13 @@ namespace Huixing.Artist
         internal static Vector2 Pointer=>Mouse.current==null?Vector2.zero:Mouse.current.position.ReadValue();
         internal static bool Visible(int layer)
         {
-            var m=Module as LayerDrawModule;if(m==null)return true;
+            var m=Module as LayerDrawModule;if(m==null)return ModeLayers.Visible(layer);
             return (bool)AccessTools.Method(typeof(LayerDrawModule),"IsLayerVisible").Invoke(m,new object[]{layer});
         }
         internal static void SetVisible(int layer,bool visible)
         {
-            var m=Module as LayerDrawModule;if(m==null)throw new InvalidOperationException("当前画布不支持图层");
             if(!Idle)throw new InvalidOperationException("请先结束笔画，或等待当前几何 / 快照处理完成");
+            var m=Module as LayerDrawModule;if(m==null){ModeLayers.SetVisible(layer,visible);return;}
             var hub=NativeLayers;
             if(hub!=null&&hub.GetLayerVisible(layer)!=visible)
             {
@@ -68,6 +68,7 @@ namespace Huixing.Artist
         internal static void SelectLayer(int layer)
         {
             if(!Idle)throw new InvalidOperationException("请先结束笔画，或等待当前几何 / 快照处理完成");var m=Module as LayerDrawModule;
+            if(m==null&&ModeLayers.Ensure(Module)){ModeLayers.SetLayer(Module,layer);return;}
             if(m==null||layer<0||layer>=m.TotalLayers)throw new InvalidOperationException("当前画布没有这个图层");
             var hub=NativeLayers;if(hub==null){m.SetLayer(layer);return;}
             var buttons=(LayerButton_Simple[])AccessTools.Field(typeof(LayerToolHub),"LayerButtons").GetValue(hub);buttons[layer].SelectLayer();if(m.SelectedLayer!=layer)hub.ForwardSelectLayer(layer);
@@ -75,7 +76,9 @@ namespace Huixing.Artist
         internal static List<LineInformation> Lines(bool normalized=false)
         {
             var m=Module as LayerDrawModule;
-            return m!=null?m.GetDrawingAsLineInfo(false,normalized,false):Module.GetDrawingAsLineInfo(false,normalized);
+            if(m!=null)return m.GetDrawingAsLineInfo(false,normalized,false);
+            if(ModeLayers.Supported(Module))return Owned(Module).Where(e=>e!=null&&!e.IsMarkedAsDeleted).Select(e=>e.ToLineInformation(false,normalized)).Where(row=>row!=null).ToList();
+            return Module.GetDrawingAsLineInfo(false,normalized);
         }
         internal static void FillAt(Vector2 world,Color color)
         {

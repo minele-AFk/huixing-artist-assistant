@@ -7,7 +7,7 @@ using System.Collections.Generic;
 using Huixing.Artist;
 using UnityEngine;
 using UnityEngine.InputSystem;
-class Program
+partial class Program
 {
  static List<string> checks=new List<string>();static ArtistPlugin P=>ArtistPlugin.Instance;
  static void Check(bool v,string s){if(!v)throw new Exception(s);checks.Add(s);}
@@ -18,7 +18,7 @@ class Program
  static void DrainCapture(){var clock=System.Diagnostics.Stopwatch.StartNew();while(P.Captures.Replaying){P.Captures.TickReplay();if(clock.ElapsedMilliseconds>10000)throw new Exception("Capture did not drain");Thread.Sleep(1);}}
  static void Main(string[] args)
  {
-  Directory.CreateDirectory(args[0]);var m=new ChainDrawModule();P.Settings=new Settings{Stabilize=true,Pressure=true,IgnoreDots=true};
+  Directory.CreateDirectory(args[0]);var m=new SketchbookDrawModule();P.Settings=new Settings{Stabilize=true,Pressure=true,IgnoreDots=true};
   var line=Begin(m,true,true);Check(!line.Pressure.enabled,"straight stroke disables native dynamic pressure");
   var end=new Vector2(30,25);Check(!DrawingHooks.Point(m,ref end),"straight hook owns two-point geometry");
   Check(Same(line.GetRawPoints()[0],m.Pointer),"straight stroke starts at actual draw pointer");
@@ -52,7 +52,7 @@ class Program
   Mouse.current.leftButton.wasReleasedThisFrame=false;P.DragColor=new Color(0,1,0);P.DragModule=m;P.DragReleased=true;P.Settings.Fill=P.Settings.DragFill=true;int fills=m.Fills;P.DropTick();Check(P.Work.Busy,"late UI drag-release enters vector worker");P.DropTick();DrainGeometry();Check(m.Fills==fills,"color drop does not also invoke native raster fill");
   P.DragColor=new Color();P.DragReleased=true;P.OverUi=true;P.DropTick();Check(m.Fills==fills,"dropping color over UI does not fill canvas behind it");P.OverUi=false;
   P.DragColor=new Color();P.DragReleased=true;P.DragModule=new ChainDrawModule();P.DropTick();Check(m.Fills==fills&&!P.DragColor.HasValue,"color drag cannot leak into a different canvas");
-  var view=new CanvasView();P.Settings.Immersive=true;IngameChat.Instance=new IngameChat();GameAccess.Module=m;view.Tick(P.Settings,false);view.SetImmersive(true,P.Settings);Check(!IngameChat.Instance.gameObject.activeSelf,"immersion hides requested chat");P.Settings.Immersive=false;view.Tick(P.Settings,false);Check(IngameChat.Instance.gameObject.activeSelf&&!view.Immersed,"turning off immersion master immediately restores hidden UI");
+  var view=new CanvasView();P.Settings.Immersive=true;IngameChat.Instance=new IngameChat();GameAccess.Module=new ChainDrawModule();view.Tick(P.Settings,false);view.SetImmersive(true,P.Settings);Check(!IngameChat.Instance.gameObject.activeSelf,"immersion hides requested chat");P.Settings.Immersive=false;view.Tick(P.Settings,false);Check(IngameChat.Instance.gameObject.activeSelf&&!view.Immersed,"turning off immersion master immediately restores hidden UI");
   view.ZoomAt(2,new Vector2(0,0));Check(view.Zoom==2,"camera zoom reaches requested scale");P.Settings.Zoom=false;view.Tick(P.Settings,false);Check(view.Zoom==1&&Camera.main.orthographicSize==10,"turning off zoom master restores camera");
   P.Settings.Zoom=true;view.FullScreenWanted=true;GameAccess.Module=new LobbyDrawModule();view.Tick(P.Settings,false);Check(view.FullScreen,"full-screen intent activates only on tea canvas");GameAccess.Module=m;view.Tick(P.Settings,false);Check(!view.FullScreen,"full-screen leaves other canvas modes unchanged");
   P.Settings.Picker=P.Settings.UnlockPicker=true;m.ActiveDrawTool=DrawModule.DrawTool.Dropper;
@@ -81,7 +81,7 @@ class Program
   Check(P.Work.DeleteGroup(m,m.Owned.First())&&m.Owned.All(e=>e.IsMarkedAsDeleted),"erasing one native partition erases whole logical object");m.UndoSystem.Events.Last().Undo();Check(m.Owned.All(e=>!e.IsMarkedAsDeleted),"one erase undo restores all group partitions");
   m.Lines=m.Owned.Select(e=>e.Info.Clone()).ToList();P.Captures.BeginCapture("grouped pressure");DrainCapture();string groupedFile=P.Captures.Files.First();var groupData=P.Captures.Read(groupedFile);Check(groupData.Groups!=null&&groupData.Groups.Count==m.Owned.Count,"snapshot serializes logical multi-polygon membership");P.Captures.Replay(groupedFile);DrainCapture();Check(m.UndoSystem.Events.Count==1&&m.Owned.Select(P.Work.GroupId).Distinct().Count()==1&&P.Work.GroupId(m.Owned.First())>0,"snapshot replay restores one-undo groups and future whole-object editing");
   m.Owned.Clear();m.UndoSystem.Reset();line=Begin(m,false,true);P.Work.Pressure(m,line,samples,.1);Check(P.Work.UndoPending()&&!P.Work.Busy&&!m.Owned.Contains(line),"undo cancels pending pressure and removes unsent preview");
-  line=Begin(m,false,true);P.Work.Pressure(m,line,samples,.1);ChainDGPlayer.ChainLocalPlayer.DrawingId++;P.Work.Tick();Check(!P.Work.Busy&&m.UndoSystem.Events.Count==0,"round-identity change discards worker output without publishing in new round");
+  var roundChain=new ChainDrawModule();line=Begin(roundChain,false,true);P.Work.Pressure(roundChain,line,samples,.1);ChainDGPlayer.ChainLocalPlayer.DrawingId++;P.Work.Tick();Check(!P.Work.Busy&&roundChain.UndoSystem.Events.Count==0,"round-identity change discards worker output without publishing in new round");
   GameAccess.Module=m;m.LineInProgress=null;var color=new Color(.2f,.3f,.4f);m.CurrentColor=color;P.Settings.Fill=true;Check(P.Work.Fill(m,new Vector2(25,25)),"native vector-fill route starts asynchronous geometry solve");DrainGeometry();Check(m.Owned.Count>0&&m.Owned.All(e=>e.Info.DrawElementType==3),"vector-fill result commits native fill polygons rather than freehand lines");Check(m.CurrentColor.r==color.r,"background fill restores current color after publication");
   m.Owned.Clear();m.UndoSystem.Reset();line=Begin(m,false,true);var many=new List<Sample>();for(int i=0;i<32;i++){double x=10+(i%8)*3,y=20+(i/8)*3;many.AddRange(new[]{new Sample(x,y),new Sample(x+1,y),new Sample(x+1,y+1),new Sample(x,y+1),new Sample(x,y)});}P.Work.Pressure(m,line,many,.03);
   var wait=System.Diagnostics.Stopwatch.StartNew();while(m.Owned.Count<=1&&P.Work.Busy){P.Work.Tick();Thread.Sleep(1);if(wait.ElapsedMilliseconds>10000)throw new Exception("multi-frame geometry did not publish");}
@@ -99,6 +99,6 @@ class Program
   int completedEvents=m.UndoSystem.Events.Count;line=Begin(m,false,true);P.Work.Pressure(m,line,samples,.1);
   Check(!HookMethods.TestUndo()&&!P.Work.Busy&&m.UndoSystem.Events.Count==completedEvents,"one native undo consumes pending pressure without undoing previous completed stroke");
   Check(HookMethods.TestUndo(),"next separate native undo returns to normal history when queue is empty");
-  BrushRange.Restore();var report=new{ok=true,checks=checks.Count,passed=checks,production_methods=true,game_loaded=false,gui_opened=false,os_input=false};File.WriteAllText(Path.Combine(args[0],"report.json"),Newtonsoft.Json.JsonConvert.SerializeObject(report,Newtonsoft.Json.Formatting.Indented));Console.WriteLine(checks.Count+" production behavior checks passed; inert API data host, no engine/GUI/input.");
+  RunModeAndSoloChecks(args[0]);BrushRange.Restore();var report=new{ok=true,checks=checks.Count,passed=checks,production_methods=true,game_loaded=false,gui_opened=false,os_input=false};File.WriteAllText(Path.Combine(args[0],"report.json"),Newtonsoft.Json.JsonConvert.SerializeObject(report,Newtonsoft.Json.Formatting.Indented));Console.WriteLine(checks.Count+" production behavior checks passed; inert API data host, no engine/GUI/input.");
  }
 }

@@ -16,7 +16,8 @@ static class Program
  static readonly List<string> checks=new List<string>();
  static void Check(bool ok,string message){if(!ok)throw new Exception(message);checks.Add(message);}
  static T Field<T>(object instance,string name)=>(T)instance.GetType().GetField(name,BindingFlags.Instance|BindingFlags.NonPublic).GetValue(instance);
- static void Main(string[] args)
+ static void Main(string[] args){try{Run(args);}catch(Exception e){for(var v=e;v!=null;v=v.InnerException){Console.Error.WriteLine(v.GetType().FullName);Console.Error.WriteLine(v.Message);}Environment.ExitCode=1;}}
+ static void Run(string[] args)
  {
   string output=Path.GetFullPath(args.Length>0?args[0]:"artifacts/overlay-checks");Directory.CreateDirectory(output);
   var owner=new ArtistPlugin();using(var overlay=new OverlayPanel(owner,new TMPro.TMP_FontAsset()))

@@ -143,7 +143,7 @@ namespace Huixing.Artist
         }
         void OnDestroy()
         {
-            InputSystem.onEvent-=DrawingHooks.PenEvent;SceneManager.sceneLoaded-=OnSceneLoaded;Captures?.CancelReplay();Work.Dispose();nativePalette.Dispose();View.Reset();harmony?.UnpatchSelf();RestorePrivacy();DrawingHooks.Reset();BrushRange.Restore();
+            InputSystem.onEvent-=DrawingHooks.PenEvent;SceneManager.sceneLoaded-=OnSceneLoaded;Captures?.CancelReplay();Work.Dispose();ModeLayers.Restore();nativePalette.Dispose();View.Reset();harmony?.UnpatchSelf();RestorePrivacy();DrawingHooks.Reset();BrushRange.Restore();
             KeyboardInput.Dispose();colorPicker.Reset();
             Overlay?.Dispose();
             if(hintFont!=null)UnityEngine.Object.Destroy(hintFont);

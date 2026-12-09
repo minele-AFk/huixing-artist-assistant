@@ -3,7 +3,7 @@ static class LayerChecks
 {
  internal static void Run(Action<bool,string> check,ArtistPlugin owner,OverlayPanel overlay,string output)
  {
-  ArtistPlugin.Instance=owner;owner.Overlay=overlay;owner.Settings.Layers=owner.Settings.LayerWindow=owner.Settings.DigitLayers=true;owner.Settings.LayerMinimized=false;owner.Settings.ReverseLayers=false;
+  ArtistPlugin.Instance=owner;owner.Menu=false;owner.Overlay=overlay;owner.Settings.Layers=owner.Settings.LayerWindow=owner.Settings.DigitLayers=true;owner.Settings.LayerMinimized=false;owner.Settings.ReverseLayers=false;
   GameAccess.Module=new LayerDrawModule();GameAccess.Ready=GameAccess.Idle=true;GameAccess.Typing=false;owner.OverUi=false;
   var fields=BindingFlags.Instance|BindingFlags.NonPublic;
   var panel=(GameObject)typeof(OverlayPanel).GetField("layerPanel",fields).GetValue(overlay);
@@ -72,7 +72,7 @@ static class LayerChecks
   owner.Settings.Layers=false;PassThrough("layer master disabled");overlay.Update();check(!restore.activeSelf&&!panel.activeSelf,"turning off layer master hides both layer surfaces");owner.Settings.Layers=true;
   GameAccess.Ready=false;PassThrough("canvas not editable");GameAccess.Ready=true;GameAccess.Module=new DrawModule();PassThrough("canvas lacks layers");GameAccess.Module=new LayerDrawModule();
   GameAccess.Typing=true;PassThrough("typing");int selected=GameAccess.Module.SelectedLayer;Tap(Key.Digit1);owner.ProcessLayerShortcuts();check(GameAccess.Module.SelectedLayer==selected,"typing never selects a layer");GameAccess.Typing=false;
-  owner.Recording="menu";PassThrough("recording a shortcut");owner.Recording=null;owner.OverUi=true;PassThrough("pointer is over UI");owner.OverUi=false;
+  owner.Recording="menu";PassThrough("recording a shortcut");owner.Recording=null;owner.OverUi=true;Plain();Tap(Key.Digit1);int hover=0;check(!HookMethods.TestPalette(ref hover),"hovering layer UI still permits layer selection");owner.OverUi=false;
   GameAccess.Idle=false;PassThrough("drawing or processing is busy");GameAccess.Idle=true;
   Application.isFocused=false;PassThrough("game is unfocused");Application.isFocused=true;
   foreach(var modifier in new[]{Key.LeftCtrl,Key.LeftShift,Key.LeftAlt})
@@ -81,6 +81,6 @@ static class LayerChecks
   GameAccess.Idle=true;selected=GameAccess.Module.SelectedLayer;owner.ProcessLayerShortcuts();check(GameAccess.Module.SelectedLayer==selected,"later line completion cannot make the same key both color and layer");
   Plain();Tap(Key.Digit3);owner.ProcessLayerShortcuts();GameAccess.Idle=false;int claimed=2;check(!HookMethods.TestPalette(ref claimed),"layer-first claim still suppresses native color if edit state changes within frame");GameAccess.Idle=true;
   Plain();owner.Settings.Keys["layers"]="X";owner.Settings.LayerWindow=false;Tap(Key.X);owner.ProcessLayerShortcuts();check(owner.Settings.LayerWindow&&!owner.Settings.LayerMinimized,"rebound layer shortcut can reopen a hidden window");owner.Settings.Keys["layers"]="Backquote";
-  Plain();GameAccess.Ready=GameAccess.Idle=false;
+  Plain();GameAccess.Ready=GameAccess.Idle=false;ModeInputChecks.Run(check,owner,overlay);
  }
 }

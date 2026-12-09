@@ -17,7 +17,7 @@ namespace Huixing.Artist
     {
         internal readonly string Root;internal string[] Files=new string[0];
         readonly Dictionary<string,string> names=new Dictionary<string,string>();
-        Capture replay;LayerDrawModule bound;RectTransform[] layers;int position;string recovery;
+        Capture replay;DrawModule bound;RectTransform[] layers;int position;string recovery;
         Task<Capture> preparing;CancellationTokenSource prepareCancel;Action<Capture> afterPrepare;DrawModule prepareModule;DrawableSurface prepareSurface;UndoSystem prepareHistory;int prepareDrawingId=-1;string prepareMode;float prepareWidth,prepareHeight;string prepareMessage;
         int replayGroup,prepareRevision,replayRevision;readonly List<DrawableElement> replayMembers=new List<DrawableElement>();
         internal bool Replaying=>replay!=null||preparing!=null;
@@ -42,8 +42,7 @@ namespace Huixing.Artist
             if(!GameAccess.Idle)throw new InvalidOperationException("请在可编辑的非像素画布上结束当前笔画后采集");
             var m=GameAccess.Module;var rows=GameAccess.Lines(true);Validate(rows);
             string id=Guid.NewGuid().ToString("N"),path=Path.Combine(Root,DateTime.Now.ToString("yyyyMMdd-HHmmss")+"-"+id+".hxcap");
-            int layers=(m as LayerDrawModule)?.TotalLayers??1;
-            var capture=new Capture{Id=id,Title=title,Mode=GameAccess.Mode,Utc=DateTime.UtcNow.ToString("o"),Selected=m.SelectedLayer,Visible=Enumerable.Range(0,layers).ToDictionary(i=>i,GameAccess.Visible),Lines=rows};
+            var capture=new Capture{Id=id,Title=title,Mode=GameAccess.Mode,Utc=DateTime.UtcNow.ToString("o"),Selected=m.SelectedLayer,Visible=CaptureVisibility(m),Lines=rows};
             Storage.Write(path,capture);
             try{File.WriteAllBytes(Path.ChangeExtension(path,".png"),PNGExport.CreateByteArray(rows.Where(l=>capture.Visible.ContainsKey(l.Layer)&&capture.Visible[l.Layer]).ToList(),PNGExport.ThumbnailConfig));}catch(Exception e){ArtistPlugin.Instance.Notice("快照已保存；缩略图生成失败："+e.Message);}
             Refresh();return path;
@@ -62,10 +61,11 @@ namespace Huixing.Artist
         }
         Capture Freeze(string title)
         {
-            var m=GameAccess.Module;int count=(m as LayerDrawModule)?.TotalLayers??1;
-            var frozen=new Capture{Id=Guid.NewGuid().ToString("N"),Title=title,Mode=GameAccess.Mode,Utc=DateTime.UtcNow.ToString("o"),Selected=m.SelectedLayer,Visible=Enumerable.Range(0,count).ToDictionary(i=>i,GameAccess.Visible),Lines=GameAccess.Lines(true)};
+            var m=GameAccess.Module;
+            var frozen=new Capture{Id=Guid.NewGuid().ToString("N"),Title=title,Mode=GameAccess.Mode,Utc=DateTime.UtcNow.ToString("o"),Selected=m.SelectedLayer,Visible=CaptureVisibility(m),Lines=GameAccess.Lines(true)};
             Validate(frozen.Lines);var ids=new HashSet<int>(frozen.Lines.Select(l=>l.Ident));frozen.Groups=m is LobbyDrawModule?new Dictionary<int,int>():GameAccess.Owned(m).Where(e=>e!=null&&ids.Contains(e.Ident)&&ArtistPlugin.Instance.Work.GroupId(e)>0).ToDictionary(e=>e.Ident,e=>ArtistPlugin.Instance.Work.GroupId(e));return frozen;
         }
+        static Dictionary<int,bool> CaptureVisibility(DrawModule module)=>GameAccess.LayerVisibility(module);
         Dictionary<int,int> Colors(Capture capture)
         {
             var colors=new Dictionary<int,int>();foreach(var row in capture.Lines)if(!colors.ContainsKey(row.Color))
@@ -75,13 +75,13 @@ namespace Huixing.Artist
         void Prepare(Func<CancellationToken,Capture> work,Action<Capture> complete,string message)
         {
             prepareModule=GameAccess.Module;prepareSurface=prepareModule.DrawSurface;prepareHistory=prepareModule.UndoSystem;prepareMode=GameAccess.Mode;prepareWidth=prepareSurface.Width;prepareHeight=prepareSurface.Heigth;prepareDrawingId=-1;prepareRevision=ArtistPlugin.Instance.DrawingRevision;
-            if(prepareModule is ChainDrawModule&&(ChainDGPlayer.ChainLocalPlayer==null||!ChainDGPlayer.ChainLocalPlayer.TryGenDrawingId(out prepareDrawingId)))throw new InvalidOperationException("当前回合不可用");
+            if(!GameAccess.TryDrawingId(prepareModule,out prepareDrawingId))throw new InvalidOperationException("当前回合不可用");
             prepareCancel=new CancellationTokenSource();var cancellation=prepareCancel.Token;afterPrepare=complete;prepareMessage=message;preparing=Task.Run(()=>work(cancellation),cancellation);
         }
-        internal void BeginCapture(string title)
+        internal void BeginCapture(string title,Action completed=null)
         {
             if(!GameAccess.Idle)throw new InvalidOperationException("请先结束笔画或其他处理");var frozen=Freeze(title);var colors=Colors(frozen);string file=NewFile(frozen);
-            Prepare(token=>{token.ThrowIfCancellationRequested();Storage.Write(file,frozen);token.ThrowIfCancellationRequested();try{SnapshotThumbnail.Write(Path.ChangeExtension(file,".png"),frozen,colors);}catch{}return frozen;},value=>{Refresh();ArtistPlugin.Instance.Notice("快照已保存");},"正在后台保存快照");
+            Prepare(token=>{token.ThrowIfCancellationRequested();Storage.Write(file,frozen);token.ThrowIfCancellationRequested();try{SnapshotThumbnail.Write(Path.ChangeExtension(file,".png"),frozen,colors);}catch{}return frozen;},value=>{Refresh();ArtistPlugin.Instance.Notice("快照已保存");completed?.Invoke();},"正在后台保存快照");
         }
         void CheckPath(string path)
         {if(!Path.GetFullPath(path).StartsWith(Path.GetFullPath(Root)+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)||Path.GetExtension(path)!=".hxcap"||(File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)throw new InvalidDataException("快照路径无效");}
@@ -98,19 +98,23 @@ namespace Huixing.Artist
         }
         internal void Replay(string path)
         {
-            if(!GameAccess.Idle||!(GameAccess.Module is SketchbookDrawModule)&&!(GameAccess.Module is ChainDrawModule))
-                throw new InvalidOperationException("只能在同模式可编辑的接龙或佳作画布重放，茶绘仅采集");
+            if(!GameAccess.Idle||!(GameAccess.Module is SketchbookDrawModule)&&!ModeLayers.Supported(GameAccess.Module))
+                throw new InvalidOperationException("只能在同模式可编辑的普通接龙、竞猜、AI绘画或佳作画布重放，茶绘仅采集");
             var frozen=Freeze("重放前自动备份");string file=NewFile(frozen),mode=GameAccess.Mode;var colors=Colors(frozen);
             Prepare(token=>
             {var value=Read(path);if(value.Mode!=mode)throw new InvalidDataException("快照模式与当前画布不符");token.ThrowIfCancellationRequested();Storage.Write(file,frozen);token.ThrowIfCancellationRequested();try{SnapshotThumbnail.Write(Path.ChangeExtension(file,".png"),frozen,colors);}catch{}return value;},value=>{recovery=file;StartReplay(value);},"正在后台读取并保存恢复快照");
         }
         void StartReplay(Capture value)
         {
-            var m=(LayerDrawModule)GameAccess.Module;
+            var m=GameAccess.Module;
             if(value.Groups!=null&&value.Groups.Count>0)value.Lines=value.Lines.Select((line,index)=>new{line,key=value.Groups.TryGetValue(line.Ident,out int group)?group:-index-1}).GroupBy(e=>e.key).SelectMany(g=>g.Select(e=>e.line)).ToList();
-            var transforms=(RectTransform[])AccessTools.Field(typeof(LayerDrawModule),"Layers").GetValue(m);
-            if(value.Lines.Any(l=>l.Layer>=transforms.Length))throw new InvalidDataException("目标图层数量不符");
-            m.ExecuteClear(DrawingToolTrigger.System,true);m.ClearCanvas();m.UndoSystem.Reset();replay=value;bound=m;layers=transforms;position=0;replayRevision=ArtistPlugin.Instance.DrawingRevision;
+            var transforms=m is LayerDrawModule?(RectTransform[])AccessTools.Field(typeof(LayerDrawModule),"Layers").GetValue(m):null;
+            if(transforms!=null?value.Lines.Any(l=>l.Layer>=transforms.Length):!ModeLayers.Supported(m)&&value.Lines.Any(l=>l.Layer!=m.SelectedLayer))throw new InvalidDataException("目标画布不支持快照中的图层，原画布保留");
+            ModeLayers.Tick();m.ExecuteClear(DrawingToolTrigger.System,true);m.ClearCanvas();
+            // Sync owns a second index in addition to CreatedDrawablesByMe.
+            // Its Configure path normally clears both; replay must do so too.
+            if(m is SyncDrawModule)((System.Collections.IDictionary)AccessTools.Field(typeof(SyncDrawModule),"CurrentLines").GetValue(m)).Clear();
+            m.UndoSystem.Reset();replay=value;bound=m;layers=transforms;position=0;replayRevision=ArtistPlugin.Instance.DrawingRevision;
         }
         internal void CancelReplay()
         {
@@ -121,7 +125,7 @@ namespace Huixing.Artist
         {
             if(preparing!=null)
             {
-                if(GameAccess.Module!=prepareModule||GameAccess.Mode!=prepareMode||!GameAccess.Ready||GameAccess.Module.DrawSurface!=prepareSurface||GameAccess.Module.UndoSystem!=prepareHistory||prepareSurface.Width!=prepareWidth||prepareSurface.Heigth!=prepareHeight||ArtistPlugin.Instance.AdapterBusy||ArtistPlugin.Instance.DrawingRevision!=prepareRevision||prepareDrawingId>=0&&(ChainDGPlayer.ChainLocalPlayer==null||!ChainDGPlayer.ChainLocalPlayer.TryGenDrawingId(out int current)||current!=prepareDrawingId)){CancelReplay();return;}
+                if(GameAccess.Module!=prepareModule||GameAccess.Mode!=prepareMode||!GameAccess.Ready||GameAccess.Module.DrawSurface!=prepareSurface||GameAccess.Module.UndoSystem!=prepareHistory||prepareSurface.Width!=prepareWidth||prepareSurface.Heigth!=prepareHeight||ArtistPlugin.Instance.AdapterBusy||ArtistPlugin.Instance.DrawingRevision!=prepareRevision||!GameAccess.SameDrawing(prepareModule,prepareDrawingId)){CancelReplay();return;}
                 if(!preparing.IsCompleted){ArtistPlugin.Instance.Status=prepareMessage;return;}
                 var task=preparing;var completion=afterPrepare;preparing=null;afterPrepare=null;prepareCancel.Dispose();prepareCancel=null;
                 if(task.IsFaulted||task.IsCanceled){ArtistPlugin.Instance.Notice("快照准备未完成，原画布保留："+(task.Exception?.GetBaseException().Message??"取消"));return;}
@@ -130,23 +134,24 @@ namespace Huixing.Artist
             if(replay==null)return;var m=bound;
             try
             {
-                if(GameAccess.Module!=m||!GameAccess.Ready||GameAccess.Mode!=replay.Mode||ArtistPlugin.Instance.AdapterBusy||ArtistPlugin.Instance.DrawingRevision!=replayRevision||prepareDrawingId>=0&&(ChainDGPlayer.ChainLocalPlayer==null||!ChainDGPlayer.ChainLocalPlayer.TryGenDrawingId(out int id)||id!=prepareDrawingId))throw new InvalidOperationException("画布、模式或权限已变化，或绘星自动绘画开始");
+                if(GameAccess.Module!=m||!GameAccess.Ready||GameAccess.Mode!=replay.Mode||m.DrawSurface!=prepareSurface||m.UndoSystem!=prepareHistory||ArtistPlugin.Instance.AdapterBusy||ArtistPlugin.Instance.DrawingRevision!=replayRevision||!GameAccess.SameDrawing(m,prepareDrawingId))throw new InvalidOperationException("画布、模式或权限已变化，或绘星自动绘画开始");
                 var clock=System.Diagnostics.Stopwatch.StartNew();int count=0;
                 while(position<replay.Lines.Count&&count++<24&&clock.ElapsedMilliseconds<8)
                 {
                     var row=replay.Lines[position];
                     int group=replay.Groups!=null&&replay.Groups.TryGetValue(row.Ident,out int gid)?gid:0;
                     if(group!=replayGroup){EndReplayGroup();if(group>0){ArtistPlugin.Instance.Work.BeginGroup(m.UndoSystem);replayGroup=group;}}
-                    m.SetLayer(row.Layer);var info=row.Clone();info.Owner=(string)AccessTools.Property(typeof(DrawModule),"LocalPlayfabId").GetValue(m,null);
+                    GameAccess.SetLayerUnchecked(m,row.Layer);var info=row.Clone();info.Owner=(string)AccessTools.Property(typeof(DrawModule),"LocalPlayfabId").GetValue(m,null);
                     info.Ident=DrawableElement.LastIdentifier+1;DrawableElement.IncreaseIfHigher(info.Ident);
-                    if(!DrawHelpers.SpawnDrawElement(out var spawned,m,info,layers[info.Layer]))throw new InvalidDataException("游戏未能创建快照中的笔画，已保留重放前备份");
+                    if(!DrawHelpers.SpawnDrawElement(out var spawned,m,info,layers==null?m.LineParent:layers[info.Layer]))throw new InvalidDataException("游戏未能创建快照中的笔画，已保留重放前备份");
                     GameAccess.Owned(m).Add(spawned);m.OnFinishDrawingCurrent(spawned);
                     replayRevision=ArtistPlugin.Instance.DrawingRevision;
                     if(replayGroup>0)replayMembers.Add(spawned);
-                    (m.SortOrder as LayerSortOrder)?.SetStrokeCountForLayerIfHigher(info.Layer,info.SortingOrder+1,info.IsFill);
+                    if(m.SortOrder is LayerSortOrder sorted)sorted.SetStrokeCountForLayerIfHigher(info.Layer,info.SortingOrder+1,info.IsFill);
+                    else m.SortOrder.SetStrokeCount(Math.Max(m.SortOrder.StrokeCount(info.IsFill),info.SortingOrder+1),info.IsFill);
                     position++;
                 }
-                if(position==replay.Lines.Count){EndReplayGroup();var done=replay;replay=null;bound=null;layers=null;foreach(var pair in done.Visible)GameAccess.SetVisible(pair.Key,pair.Value);GameAccess.SelectLayer(done.Selected);ArtistPlugin.Instance.Notice("快照重放完成");}
+                if(position==replay.Lines.Count){EndReplayGroup();var done=replay;replay=null;bound=null;layers=null;if(GameAccess.SupportsLayersFor(m)){foreach(var pair in done.Visible)GameAccess.SetVisible(pair.Key,pair.Value);GameAccess.SelectLayer(done.Selected);}ArtistPlugin.Instance.Notice("快照重放完成");}
                 else ArtistPlugin.Instance.Status=ReplayProgress;
             }
             catch(Exception error){EndReplayGroup();replay=null;bound=null;layers=null;ArtistPlugin.Instance.Notice("重放中止，可能已有部分笔画："+error.GetBaseException().Message+"；恢复备份："+recovery);}
