@@ -7,7 +7,7 @@ namespace Huixing.ArtistLauncher
 {
     static class Program
     {
-        internal const string Version="0.2.6";
+        internal const string Version="0.2.7";
         [STAThread] static void Main(string[] args)
         {
             if(args.Length==2&&args[0]=="--self-check")
@@ -89,7 +89,7 @@ namespace Huixing.ArtistLauncher
             var install=MakeButton("仅安装 / 更新",Install);install.Margin=new Padding(0,0,12,0);actions.Controls.Add(install);actions.Controls.Add(MakeButton("安装并开始",InstallAndLaunch,true));table.Controls.Add(actions);
             table.Controls.Add(Label("02   画室动态",10,true));
             var result=new StudioCard{Dock=DockStyle.Fill,Padding=new Padding(16),Margin=new Padding(0,0,0,12)};log.BackColor=Color.White;log.ForeColor=Studio.Muted;result.Controls.Add(log);table.Controls.Add(result);
-            table.Controls.Add(Label("安装前请保存作品并退出游戏 · 支持 beta build26790399",9,false,true));
+            table.Controls.Add(Label("安装前请保存作品并退出游戏 · 支持 build27294583",9,false,true));
         }
         void Browse(){using(var dialog=new FolderBrowserDialog{Description="选择包含 Draw&Guess.exe 的游戏目录"})if(dialog.ShowDialog(this)==DialogResult.OK)path.Text=dialog.SelectedPath;}
         void BuildFeatures()

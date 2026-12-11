@@ -69,10 +69,12 @@ namespace UnityEngine.Rendering.Universal
  public class UniversalRenderPipeline{public class SingleCameraRequest{public UnityEngine.RenderTexture destination;}}
 }
 public class DrawableSurface{public UnityEngine.Transform transform=new UnityEngine.RectTransform();}
-public class DrawModule{public DrawableSurface DrawSurface=new DrawableSurface();public UnityEngine.RectTransform LineParent=new UnityEngine.RectTransform();public UnityEngine.Color BackgroundColor;}
+public class DrawModule{public DrawableSurface DrawSurface=new DrawableSurface();public UnityEngine.RectTransform LineParent=new UnityEngine.RectTransform();public UnityEngine.Color BGAndTipExColor;}
 public class LayerDrawModule:DrawModule{public UnityEngine.RectTransform[] Layers={new UnityEngine.RectTransform()};}
 namespace Huixing.Artist
 {
  class CanvasView{internal CanvasRender Render;internal int Resets;internal void ResetZoom(){Resets++;Render.Dispose();}}
  class ArtistPlugin{internal static ArtistPlugin Instance=new ArtistPlugin();internal CanvasView View=new CanvasView();internal string Message;internal void Notice(string s){Message=s;}}
 }
+
+namespace Huixing.Artist {internal static class GameAccess {internal static UnityEngine.RectTransform InkParent(DrawModule module)=>module.LineParent;}}

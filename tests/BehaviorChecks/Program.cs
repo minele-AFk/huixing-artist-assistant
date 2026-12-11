@@ -16,6 +16,45 @@ partial class Program
  {GameAccess.Module=m;GameAccess.ShiftHeld=straight;Pen.current=pen?new Pen():null;var line=new DrawableLine();m.LineInProgress=line;m.Owned.Add(line);DrawingHooks.Begin(m);return line;}
  static void DrainGeometry(){var clock=System.Diagnostics.Stopwatch.StartNew();while(P.Work.Busy){P.Work.Tick();if(clock.ElapsedMilliseconds>15000)throw new Exception("Geometry work did not drain: "+P.Status);Thread.Sleep(1);}}
  static void DrainCapture(){var clock=System.Diagnostics.Stopwatch.StartNew();while(P.Captures.Replaying){P.Captures.TickReplay();if(clock.ElapsedMilliseconds>10000)throw new Exception("Capture did not drain");Thread.Sleep(1);}}
+ static void VerifyLayerRecovery()
+ {
+  var previous=ArtistPlugin.Instance;
+  var module=new SketchbookDrawModule();
+  ArtistPlugin.Instance=new ArtistPlugin();
+  try
+  {
+   var ink=Begin(module,false,true);
+   var points=new[]{new Sample(12,20),new Sample(15,22),new Sample(18,20)};
+   P.Work.Pressure(module,ink,points,.1);
+   Check(P.Work.Busy&&GameAccess.CanChangeLayer,"Queued pressure without a live stroke permits selecting a layer");
+   GameAccess.SelectLayer(0);
+   Check(module.SelectedLayer==0&&ink.Layer==1,"Selection changes while queued ink keeps its original layer");
+   Check(GameAccess.LayerWaitReason(clear:true)!="","Clearing is blocked while queued ink could repopulate the layer");
+   var next=Begin(module,false,false);next.PolylineRenderer.points.Add(new Shapes.PolylinePoint{point=new Vector2(13,21),thickness=1});
+   DrawInput.Held=true;
+   for(int n=0;n<10;n++){P.Work.Tick();Thread.Sleep(1);}
+   Check(!GameAccess.CanChangeLayer&&module.LineInProgress==next&&module.FinishCalls==0,"Pending geometry preserves a still-held native brush");
+   DrawInput.Held=false;
+   DrainGeometry();
+   Check(module.LineInProgress==null&&module.FinishCalls==1&&module.HasHandledPointerUpEvent&&GameAccess.CanChangeLayer,
+       "Missing native pointer-up is settled once and releases the geometry and layer locks");
+   Check(module.Owned.Where(e=>e.Info!=null).All(e=>e.Info.Layer==1)&&module.SelectedLayer==0,
+       "Recovered queue publishes its original layer and restores the new selection");
+   P.Settings.Fill=true;
+   Check(P.Work.Fill(module,new Vector2(25,25))&&P.Work.BlocksDrawing,"Fill blocks new drawing during an edit");
+   Check(HookMethods.TestPrepareScope()&&!HookMethods.TestDrawScope(),"Native release and Undo preparation stays available while new brush sampling is blocked");
+   Check(!GameAccess.CanChangeLayer,"A pending fill keeps its layer boundaries stable");
+   Check(P.Work.UndoPending()&&GameAccess.CanChangeLayer,"Undo releases the fill and the layer guard");
+   var lastInk=Begin(module,false,true);
+   P.Work.Pressure(module,lastInk,points,.1);
+   var fillColor=new Color(.15f,.45f,.8f);
+   GameAccess.FillAt(new Vector2(24,24),fillColor);
+   Check(P.Work.FillPending,"clicking fill while a pressure stroke completes queues the request");
+   DrainGeometry();
+   Check(module.Owned.Any(e=>e.Info!=null&&e.Info.DrawElementType==3&&e.Info.Color==fillColor.ToHex()),"queued fill reaches the canvas with the original color after earlier geometry is published");
+  }
+  finally{DrawInput.Held=false;P.Work.Dispose();ArtistPlugin.Instance=previous;DrawingHooks.Reset();}
+ }
  static void Main(string[] args)
  {
   Directory.CreateDirectory(args[0]);var m=new SketchbookDrawModule();P.Settings=new Settings{Stabilize=true,Pressure=true,IgnoreDots=true};
@@ -27,7 +66,7 @@ partial class Program
   P.Settings.IgnoreDots=false;line=Begin(m,false,false);var target=new Vector2(30,25);DrawingHooks.Point(m,ref target);Check(target.x==30,"window filter accepts raw pointer before adjusting a local tail");
   Check(DrawingHooks.Finish(m,true),"mouse stroke retains native completion despite pressure preference");target=new Vector2(30,25);DrawingHooks.Point(m,ref target);Check(target.x==30&&target.y==25,"smoothing preserves exact released endpoint");DrawingHooks.Reset();
   line=Begin(m,false,true);line.RGBColor=new Color(.2f,.4f,.6f);m.CurrentColor=new Color(1,0,0);Check(!line.Pressure.enabled,"custom pressure owns only actual pen stroke");target=new Vector2(12,20);DrawingHooks.Point(m,ref target);DrawModule.BrushSize.Value=80;Check(!DrawingHooks.Finish(m,false)&&P.Work.Busy,"pen outline queues worker instead of blocking native finish");Check(m.LineInProgress==null,"queued pressure releases live-line slot for next pen stroke");DrainGeometry();var generated=m.Owned.Last(e=>e.Info!=null).Info;
-  Check(generated.Color==line.RGBColor.ToHex(),"pressure completion retains original stroke color after palette changes");Check(generated.Points.All(p=>p.y<21&&p.y>19),"pressure worker preserves stroke-start width after global brush changes");DrawingHooks.Reset();
+  Check(generated.Color==line.RGBColor.ToHex(),"pressure completion retains original stroke color after palette changes");Check(m.Owned.Last(e=>e.Info!=null).GetRawPoints().All(p=>p.y<21&&p.y>19),"pressure worker preserves stroke-start width after global brush changes");DrawingHooks.Reset();
   P.Settings.Pressure=false;P.Settings.IgnoreDots=true;line=Begin(m);Check(DrawingHooks.Finish(m,true),"pressure child ignore-dot does not remove ordinary mouse dots when master is off");DrawingHooks.Reset();m.LineInProgress=null;
   var slider=new ScrollBrushSize();DrawModule.BrushSize.Value=80;BrushRange.Apply(slider,true);Check(slider.slider.maxValue==99&&slider.slider.minValue==1&&slider.slider.value==80,"native brush slider accepts full advertised range");int calls=slider.slider.Calls;BrushRange.Apply(slider,true);Check(calls==slider.slider.Calls,"brush range refresh does not repeatedly trigger slider events");BrushRange.Apply(slider,false);Check(slider.slider.minValue==2&&slider.slider.maxValue==35,"disabling extended brush restores original slider bounds");BrushRange.Apply(slider,true);
   P.Settings.BrushWheel=true;Mouse.current.scroll.Value=new Vector2(0,120);DrawModule.Direct=true;DrawModule.BrushSize.Value=10;Time.frameCount++;
@@ -37,7 +76,7 @@ partial class Program
   Time.frameCount++;Mouse.current.scroll.Value=new Vector2(0,-120);P.ProcessBrushWheel();Check(DrawModule.BrushSize.Value==11,"negative wheel shrinks real preference");
   DrawModule.BrushSize.Value=1;Time.frameCount++;P.ProcessBrushWheel();Check(DrawModule.BrushSize.Value==1,"wheel lower clamp is one");
   DrawModule.BrushSize.Value=99;Mouse.current.scroll.Value=new Vector2(0,120);Time.frameCount++;P.ProcessBrushWheel();Check(DrawModule.BrushSize.Value==99,"wheel upper clamp is ninety-nine");
-  DrawModule.BrushSize.Value=10;
+  GameAccess.SetBrush(10);
   for(int gate=0;gate<8;gate++){Time.frameCount++;P.Compatible=gate!=0;Application.isFocused=gate!=1;P.Recording=gate==2?"picker":null;GameAccess.Ready=gate!=3;P.AdapterBusy=gate==4;GameAccess.Typing=gate==5;P.OverUi=gate==6;DrawModule.Direct=gate!=7;HookMethods.TestScroll(slider);P.ProcessBrushWheel();Check(DrawModule.BrushSize.Value==10,"wheel respects input ownership gate "+gate);}
   P.Compatible=Application.isFocused=GameAccess.Ready=DrawModule.Direct=true;P.Recording=null;P.AdapterBusy=GameAccess.Typing=P.OverUi=false;
   P.Settings.Zoom=true;GameAccess.Ctrl=true;Time.frameCount++;Check(!HookMethods.TestScroll(slider)&&!P.ProcessBrushWheel()&&DrawModule.BrushSize.Value==10,"Ctrl wheel zoom cannot alter brush");GameAccess.Ctrl=false;
@@ -49,9 +88,9 @@ partial class Program
   int notifications=slider.slider.Calls;GameAccess.SetBrush(47);Check(slider.slider.Calls==notifications,"equal brush updates do not notify the native slider again");
 
   P.Settings.Fill=false;m.CurrentColor=new Color(.1f,.2f,.3f);GameAccess.FillAt(new Vector2(),new Color(1,0,0));Check(m.Fills==1&&m.SetStates==0&&m.CurrentColor.r==.1f,"drag fill restores color without restoring stale erase-button/tool state");m.ThrowFill=true;try{GameAccess.FillAt(new Vector2(),new Color(1,0,0));}catch{}Check(m.CurrentColor.r==.1f,"failed fill still restores previous color");m.ThrowFill=false;
-  Mouse.current.leftButton.wasReleasedThisFrame=false;P.DragColor=new Color(0,1,0);P.DragModule=m;P.DragReleased=true;P.Settings.Fill=P.Settings.DragFill=true;int fills=m.Fills;P.DropTick();Check(P.Work.Busy,"late UI drag-release enters vector worker");P.DropTick();DrainGeometry();Check(m.Fills==fills,"color drop does not also invoke native raster fill");
-  P.DragColor=new Color();P.DragReleased=true;P.OverUi=true;P.DropTick();Check(m.Fills==fills,"dropping color over UI does not fill canvas behind it");P.OverUi=false;
-  P.DragColor=new Color();P.DragReleased=true;P.DragModule=new ChainDrawModule();P.DropTick();Check(m.Fills==fills&&!P.DragColor.HasValue,"color drag cannot leak into a different canvas");
+  Mouse.current.leftButton.wasReleasedThisFrame=false;P.Settings.Fill=P.Settings.DragFill=true;var swatch=new ColorDrag();Check(P.BeginColorDrag(swatch,new Color(0,1,0)),"color drag begins on current drawing");P.EndColorDrag(swatch,GameAccess.Pointer);int fills=m.Fills;P.DropTick();Check(P.Work.Busy,"late UI drag-release enters vector worker");P.DropTick();DrainGeometry();Check(m.Fills==fills,"color drop does not also invoke native raster fill");
+  P.BeginColorDrag(swatch,new Color());P.EndColorDrag(swatch,GameAccess.Pointer);P.OverUi=true;P.DropTick();Check(m.Fills==fills,"dropping color over UI does not fill canvas behind it");P.OverUi=false;
+  P.BeginColorDrag(swatch,new Color());P.EndColorDrag(swatch,GameAccess.Pointer);GameAccess.Module=new ChainDrawModule();P.DropTick();GameAccess.Module=m;Check(m.Fills==fills&&!P.ColorDragActive,"color drag cannot leak into a different canvas");
   var view=new CanvasView();P.Settings.Immersive=true;IngameChat.Instance=new IngameChat();GameAccess.Module=new ChainDrawModule();view.Tick(P.Settings,false);view.SetImmersive(true,P.Settings);Check(!IngameChat.Instance.gameObject.activeSelf,"immersion hides requested chat");P.Settings.Immersive=false;view.Tick(P.Settings,false);Check(IngameChat.Instance.gameObject.activeSelf&&!view.Immersed,"turning off immersion master immediately restores hidden UI");
   view.ZoomAt(2,new Vector2(0,0));Check(view.Zoom==2,"camera zoom reaches requested scale");P.Settings.Zoom=false;view.Tick(P.Settings,false);Check(view.Zoom==1&&Camera.main.orthographicSize==10,"turning off zoom master restores camera");
   P.Settings.Zoom=true;view.FullScreenWanted=true;GameAccess.Module=new LobbyDrawModule();view.Tick(P.Settings,false);Check(view.FullScreen,"full-screen intent activates only on tea canvas");GameAccess.Module=m;view.Tick(P.Settings,false);Check(!view.FullScreen,"full-screen leaves other canvas modes unchanged");
@@ -99,6 +138,6 @@ partial class Program
   int completedEvents=m.UndoSystem.Events.Count;line=Begin(m,false,true);P.Work.Pressure(m,line,samples,.1);
   Check(!HookMethods.TestUndo()&&!P.Work.Busy&&m.UndoSystem.Events.Count==completedEvents,"one native undo consumes pending pressure without undoing previous completed stroke");
   Check(HookMethods.TestUndo(),"next separate native undo returns to normal history when queue is empty");
-  RunModeAndSoloChecks(args[0]);BrushRange.Restore();var report=new{ok=true,checks=checks.Count,passed=checks,production_methods=true,game_loaded=false,gui_opened=false,os_input=false};File.WriteAllText(Path.Combine(args[0],"report.json"),Newtonsoft.Json.JsonConvert.SerializeObject(report,Newtonsoft.Json.Formatting.Indented));Console.WriteLine(checks.Count+" production behavior checks passed; inert API data host, no engine/GUI/input.");
+  VerifyLayerRecovery();RunModeAndSoloChecks(args[0]);RunComicAndBattleChecks(args[0]);BrushRange.Restore();var report=new{ok=true,checks=checks.Count,passed=checks,production_methods=true,game_loaded=false,gui_opened=false,os_input=false};File.WriteAllText(Path.Combine(args[0],"report.json"),Newtonsoft.Json.JsonConvert.SerializeObject(report,Newtonsoft.Json.Formatting.Indented));Console.WriteLine(checks.Count+" production behavior checks passed; inert API data host, no engine/GUI/input.");
  }
 }

@@ -11,7 +11,7 @@ using UnityEngine.SceneManagement;
 
 namespace Huixing.Artist
 {
-    [BepInPlugin("local.huixing.artist","绘星画师助手","0.2.6")]
+    [BepInPlugin("local.huixing.artist","绘星画师助手","0.2.7")]
     public sealed partial class ArtistPlugin:BaseUnityPlugin
     {
         internal static ArtistPlugin Instance;
@@ -31,7 +31,7 @@ namespace Huixing.Artist
             set{adapterBusy=value;}
         }
         internal readonly CanvasView View=new CanvasView();internal readonly GeometryWork Work=new GeometryWork();readonly NativePalette nativePalette=new NativePalette();internal SnapshotService Captures;internal OverlayPanel Overlay;
-        internal string Status="就绪",Root;Harmony harmony;DrawModule lastModule;bool lastReady;float nextSave,nextBridge,nextOverlay;int overlayAttempts;
+        internal string Status="就绪",Root;Harmony harmony;DrawModule lastModule;DrawableSurface lastSurface;int lastDrawingId;bool lastReady;float nextSave,nextBridge,nextOverlay;int overlayAttempts;
         internal readonly List<string> Hooks=new List<string>();readonly HashSet<Color32> sampled=new HashSet<Color32>();readonly CanvasColorPicker colorPicker=new CanvasColorPicker();bool picking;ulong pickR,pickG,pickB;
         internal readonly System.Collections.Concurrent.ConcurrentQueue<Action> MainQueue=new System.Collections.Concurrent.ConcurrentQueue<Action>();
         bool lastFastPicker;int nativePickFrame=-1;
@@ -46,7 +46,7 @@ namespace Huixing.Artist
             try{if(File.Exists(Path.Combine(Root,"settings.json")))Settings=Storage.Read<Settings>(Path.Combine(Root,"settings.json"));Settings.Validate();}
             catch(Exception e){string file=Path.Combine(Root,"settings.json");if(File.Exists(file)){string backup=Path.Combine(Root,"backups","settings-invalid-"+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+".json");Directory.CreateDirectory(Path.GetDirectoryName(backup));File.Copy(file,backup);}Settings=new Settings();Notice("配置读取失败，原文件已备份，使用默认值："+e.Message);}
             Captures=new SnapshotService(Root);colorPicker.MapScreen=View.MapScreen;
-            using(var f=File.OpenRead(typeof(DrawModule).Assembly.Location))using(var hash=SHA256.Create())Compatible=BitConverter.ToString(hash.ComputeHash(f)).Replace("-","")=="E8687E0A1062E2D840BD14ED41A7AA1704554BA3A47A0116E30030D94A22CAEA";
+            using(var f=File.OpenRead(typeof(DrawModule).Assembly.Location))using(var hash=SHA256.Create())Compatible=BitConverter.ToString(hash.ComputeHash(f)).Replace("-","")=="9207F87EE121333BFAAEBB2C2F0B7B957788F93F3359750F994EE8DD52C7D01A";
             if(!Compatible){Notice("游戏版本尚未适配，增强功能已停用");return;}
             harmony=new Harmony("local.huixing.artist");
             try{InstallHooks();if(HookErrors>0)throw new InvalidOperationException("存在未成功挂接的接口");}
@@ -60,7 +60,7 @@ namespace Huixing.Artist
         int tickCount;string tickError="";float nextProbe;
         void Update()
         {KeyboardInput.EnsureFrame();tickCount++;try{Tick();Overlay?.Update();Probe();tickError="";}catch(Exception error){if(tickError!=error.ToString())Logger.LogError(error);tickError=error.ToString();Status="助手暂停本帧处理："+error.GetBaseException().Message;}}
-        void OnApplicationFocus(bool focused){KeyboardInput.FocusChanged();if(focused)GameAccess.RepairStaleInputSelection();picking=false;ClearPickSamples();colorPicker.Reset();DragColor=null;}
+        void OnApplicationFocus(bool focused){KeyboardInput.FocusChanged();if(focused)GameAccess.RepairStaleInputSelection();picking=false;ClearPickSamples();colorPicker.Reset();CancelColorDrag();}
         void OnSceneLoaded(Scene scene,LoadSceneMode mode){KeyboardInput.FocusChanged();GameAccess.RepairStaleInputSelection();DrawingHooks.Reset();}
         void Probe()
         {
@@ -97,18 +97,19 @@ namespace Huixing.Artist
             // F6 is the backup menu key unless remapped to a native action.
             // Right Shift is also always available when closing the assistant.
             if(ProcessMenuShortcut(GameAccess.Typing))Logger.LogInfo("助手菜单"+(Menu?"打开":"关闭")+"；按键="+KeyboardInput.Last+"；键盘事件="+KeyboardInput.Events);
-            bool ready=GameAccess.Ready;
-            if(ready&&(!lastReady||lastModule!=GameAccess.Module))
-            {DrawingRevision++;picking=false;ClearPickSamples();colorPicker.Reset();Overlay?.RefreshTheme();}
-            lastReady=ready;lastModule=GameAccess.Module;
+            var module=GameAccess.Module;int drawingId=0;
+            bool ready=GameAccess.Ready&&GameAccess.TryDrawingId(module,out drawingId);
+            if(ready&&(!lastReady||lastModule!=module||lastSurface!=module.DrawSurface||lastDrawingId!=drawingId))
+            {DrawingRevision++;picking=false;ClearPickSamples();colorPicker.Reset();DrawingHooks.Reset();Overlay?.RefreshTheme();}
+            lastReady=ready;lastModule=module;lastSurface=ready?module.DrawSurface:null;lastDrawingId=drawingId;
             bool fast=Settings.Picker&&Settings.FastPicker&&Settings.UnlockPicker&&!View.FullScreen;
             if(ready&&GameAccess.Idle&&lastFastPicker!=fast){lastFastPicker=fast;GameAccess.Module.ActivateTool(GameAccess.Module.ActiveDrawTool,true,false);}
             View.Tick(Settings,OverUi||EditingBusy);
             RuntimePrivacy();
             ProcessLayerShortcuts();
             if(Settings.SkipPresentation&&!GameAccess.Typing&&!OverUi&&AssistantKeyDown("skip"))Run(Skip);
-            if(!ready||GameAccess.Typing||EditingBusy){picking=false;ClearPickSamples();colorPicker.Reset();DragColor=null;return;}
             TickColorDrop();
+            if(!ready||GameAccess.Typing||EditingBusy||ColorDragActive){picking=false;ClearPickSamples();colorPicker.Reset();return;}
             if(Settings.RightMenu&&!OverUi&&Mouse.current!=null&&Mouse.current.rightButton.wasReleasedThisFrame&&!MouseOverCanvas()&&!View.FullScreen)Menu=!Menu;
             ProcessDrawingShortcutActions();
             bool pickHeld=Settings.Picker&&!View.FullScreen&&((Settings.RightPicker&&Mouse.current!=null&&Mouse.current.rightButton.isPressed)||(Settings.KeyboardPicker&&GameAccess.KeyHeld(Settings.Keys["picker"])&&ShortcutAllowed("picker")));
@@ -127,7 +128,8 @@ namespace Huixing.Artist
         }
         internal void TogglePalette()
         {if(!Settings.PopupPalette||!GameAccess.Ready||EditingBusy)return;if(nativePalette.Toggle(GameAccess.Module,GameAccess.Pointer))PaletteOpen=false;else PaletteOpen=!PaletteOpen;}
-        internal bool MouseOverCanvas()=>GameAccess.Ready&&GameAccess.Module.DrawSurface.ContainsPoint(GameAccess.Pointer,Camera.main)&&colorPicker.OverSurface(GameAccess.Module,GameAccess.Pointer);
+        internal bool MouseOverCanvas()=>MouseOverCanvas(GameAccess.Pointer);
+        internal bool MouseOverCanvas(Vector2 point)=>GameAccess.Ready&&GameAccess.Module.DrawSurface.ContainsPoint(point,Camera.main)&&colorPicker.OverSurface(GameAccess.Module,point);
         internal void PickNative(DrawModule module)
         {
             if(nativePickFrame==Time.frameCount||!DrawInput.PointerPositionScreen(out var screen)||OverUi)return;

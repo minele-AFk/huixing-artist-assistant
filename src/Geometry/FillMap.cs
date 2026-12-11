@@ -27,8 +27,16 @@ namespace Huixing.Kernel
                 if(gap>0)foreach(var link in Links(source,gap,token))walls.AddRange(VectorGeometry.Outline(link,error,true,true,true,token));
                 if(gap>0&&source.Any(p=>p.Closed||p.GroupBoundary!=null))
                 {
-                    token.ThrowIfCancellationRequested();var expanded=Clipper.InflatePaths(Clipper.Union(walls,FillRule.NonZero),gap*VectorGeometry.Scale/2,JoinType.Round,EndType.Polygon,4,error*VectorGeometry.Scale);
-                    walls=Clipper.InflatePaths(expanded,-gap*VectorGeometry.Scale/2,JoinType.Round,EndType.Polygon,4,error*VectorGeometry.Scale);
+                    // Gap closing only needs subpixel arcs. Reusing the stroke
+                    // outline precision here produces very dense offset curves.
+                    double arcTolerance=Math.Max(error,Math.Min(gap/16,extent/4096))*VectorGeometry.Scale;
+                    double simplify=Math.Min(gap/64,extent/8192)*VectorGeometry.Scale;
+                    double offset=gap*VectorGeometry.Scale/2;
+                    token.ThrowIfCancellationRequested();
+                    var mergedWalls=SimplifyWalls(Clipper.Union(walls,FillRule.NonZero),simplify);
+                    var expanded=Clipper.InflatePaths(mergedWalls,offset,JoinType.Round,EndType.Polygon,4,arcTolerance);
+                    token.ThrowIfCancellationRequested();
+                    walls=Clipper.InflatePaths(SimplifyWalls(expanded,simplify),-offset,JoinType.Round,EndType.Polygon,4,arcTolerance);
                 }
                 token.ThrowIfCancellationRequested();var boundary=VectorGeometry.Encode(new[]{new V2(minX,minY),new V2(maxX,minY),new V2(maxX,maxY),new V2(minX,maxY)});
                 var clip=new Clipper64();clip.AddSubject(new Paths64{boundary});clip.AddClip(walls);tree=new PolyTree64();
@@ -49,6 +57,18 @@ namespace Huixing.Kernel
             };visit(tree);if(selected==null)return null;
             var rings=new List<V2[]>{VectorGeometry.Decode(selected.Polygon)};for(int i=0;i<selected.Count;i++)rings.Add(VectorGeometry.Decode(selected[i].Polygon));
             return new Region{Rings=rings.ToArray()};
+        }
+        static Paths64 SimplifyWalls(Paths64 walls,double tolerance)
+        {
+            var result=new Paths64(walls.Count);
+            foreach(var wall in walls)
+            {
+                var simplified=Clipper.SimplifyPath(wall,tolerance);
+                // Restore any thin contour that simplification would collapse.
+                double area=Clipper.Area(simplified);
+                result.Add(simplified.Count>=3&&area!=0&&Math.Sign(area)==Math.Sign(Clipper.Area(wall))?simplified:wall);
+            }
+            return result;
         }
         static long Measure(PolyPath64 p){long size=256+(p.Polygon?.Capacity??0)*32L;for(int i=0;i<p.Count;i++)size+=Measure(p[i]);return size;}
         static long Fingerprint(IReadOnlyList<InkPath> paths,params double[] values)

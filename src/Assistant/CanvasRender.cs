@@ -52,7 +52,7 @@ namespace Huixing.Artist
             {
                 IEnumerable<Renderer> ink;
                 if(module is LayerDrawModule layer)ink=((RectTransform[])AccessTools.Field(typeof(LayerDrawModule),"Layers").GetValue(layer)).SelectMany(t=>t.GetComponentsInChildren<Renderer>(false));
-                else ink=module.LineParent.GetComponentsInChildren<Renderer>(false);
+                else ink=GameAccess.InkParent(module).GetComponentsInChildren<Renderer>(false);
                 var all=UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None);uint used=0;foreach(var r in all)used|=1u<<r.gameObject.layer;foreach(var r in UnityEngine.Object.FindObjectsByType<CanvasRenderer>(FindObjectsSortMode.None))used|=1u<<r.gameObject.layer;
                 uint allowed=uint.MaxValue;var data=copy.GetComponent<UniversalAdditionalCameraData>();
                 if(GraphicsSettings.currentRenderPipeline!=null)
@@ -75,7 +75,7 @@ namespace Huixing.Artist
         {
             var crop=Matrix4x4.identity;double left=(pixels.x+area.x*pixels.width-source.pixelRect.x)/source.pixelRect.width,bottom=(pixels.y+area.y*pixels.height-source.pixelRect.y)/source.pixelRect.height,w=pixels.width*area.width/source.pixelRect.width,h=pixels.height*area.height/source.pixelRect.height;
             crop.m00=(float)(1/w);crop.m11=(float)(1/h);crop.m03=(float)((1-2*left-w)/w);crop.m13=(float)((1-2*bottom-h)/h);
-            copy.CopyFrom(source);copy.transform.SetPositionAndRotation(source.transform.position,source.transform.rotation);copy.enabled=false;copy.targetTexture=destination;copy.rect=new Rect(0,0,1,1);copy.cullingMask=1<<layer;copy.clearFlags=CameraClearFlags.Color;copy.backgroundColor=(Color)AccessTools.Field(typeof(DrawModule),"BackgroundColor").GetValue(module);copy.allowHDR=false;copy.allowMSAA=destination.antiAliasing>1;copy.useOcclusionCulling=false;copy.worldToCameraMatrix=source.worldToCameraMatrix;copy.projectionMatrix=crop*source.projectionMatrix;copy.cullingMatrix=copy.projectionMatrix*copy.worldToCameraMatrix;
+            copy.CopyFrom(source);copy.transform.SetPositionAndRotation(source.transform.position,source.transform.rotation);copy.enabled=false;copy.targetTexture=destination;copy.rect=new Rect(0,0,1,1);copy.cullingMask=1<<layer;copy.clearFlags=CameraClearFlags.Color;copy.backgroundColor=(Color)AccessTools.Field(typeof(DrawModule),"BGAndTipExColor").GetValue(module);copy.allowHDR=false;copy.allowMSAA=destination.antiAliasing>1;copy.useOcclusionCulling=false;copy.worldToCameraMatrix=source.worldToCameraMatrix;copy.projectionMatrix=crop*source.projectionMatrix;copy.cullingMatrix=copy.projectionMatrix*copy.worldToCameraMatrix;
             var active=RenderTexture.active;
             try{if(GraphicsSettings.currentRenderPipeline==null)copy.Render();else{var request=new UniversalRenderPipeline.SingleCameraRequest{destination=destination};if(!RenderPipeline.SupportsRenderRequest(copy,request))throw new InvalidOperationException("管线不支持独立画布请求");RenderPipeline.SubmitRenderRequest(copy,request);}}
             finally{copy.targetTexture=null;RenderTexture.active=active;}

@@ -109,6 +109,6 @@ namespace UnityEngine.EventSystems
 {
  using UnityEngine;public interface IBeginDragHandler{}public interface IDragHandler{}public interface IEndDragHandler{}public interface IPointerDownHandler{}public interface IPointerEnterHandler{}public interface IPointerExitHandler{}
  public class EventSystem{public static EventSystem current;public GameObject currentSelectedGameObject;public void SetSelectedGameObject(GameObject selected){currentSelectedGameObject=selected;}}
- public class PointerEventData{public Vector2 position,delta;public bool eligibleForClick=true;public PointerEventData(EventSystem e){}}public struct RaycastResult{}
+ public class PointerEventData{public enum InputButton{Left,Right,Middle}public InputButton button;public Vector2 position,delta;public bool eligibleForClick=true;public PointerEventData(EventSystem e){}}public struct RaycastResult{}
 }
 

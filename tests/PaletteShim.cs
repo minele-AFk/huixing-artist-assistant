@@ -4,7 +4,8 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 public class PaletteButton
-{public int Clicks;public Action Selected;public void Click(){Clicks++;Selected?.Invoke();}}
+{public PaletteColorData PaletteColor;public int Clicks;public Action Selected;public void Click(){Clicks++;Selected?.Invoke();}}
+public struct PaletteColorData {public UnityEngine.Color Value;public UnityEngine.Color AsUnityColor()=>Value;}
 public class PaletteManager
 {
  readonly DrawModule DrawModule;

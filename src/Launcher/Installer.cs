@@ -9,7 +9,7 @@ namespace Huixing.ArtistLauncher
 {
     internal static class Installer
     {
-        internal const string AssemblyHash="E8687E0A1062E2D840BD14ED41A7AA1704554BA3A47A0116E30030D94A22CAEA";
+        internal const string AssemblyHash="9207F87EE121333BFAAEBB2C2F0B7B957788F93F3359750F994EE8DD52C7D01A";
         internal static string Hash(string path){using(var file=File.OpenRead(path))using(var sha=SHA256.Create())return BitConverter.ToString(sha.ComputeHash(file)).Replace("-","");}
         internal static string Data=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HuixingArtist");
         internal static string ValidateGame(string path)
@@ -18,7 +18,7 @@ namespace Huixing.ArtistLauncher
             if(!File.Exists(Path.Combine(path,"Draw&Guess.exe"))&&File.Exists(Path.Combine(path,"beta","Draw&Guess.exe")))path=Path.Combine(path,"beta");
             if(!File.Exists(Path.Combine(path,"Draw&Guess.exe")))throw new InvalidDataException("所选目录内没有 Draw&Guess.exe。请从 Steam 浏览本地文件后选择真正的 EXE 所在目录。");
             string assembly=Path.Combine(path,"Draw&Guess_Data","Managed","Assembly-CSharp.dll");
-            if(!File.Exists(assembly)||Hash(assembly)!=AssemblyHash)throw new InvalidDataException("游戏版本尚未适配。本版只支持已核对的 beta build26790399，不会写入其他版本。");
+            if(!File.Exists(assembly)||Hash(assembly)!=AssemblyHash)throw new InvalidDataException("游戏版本尚未适配。本版只支持已核对的 build27294583，不会写入其他版本。");
             for(var dir=new DirectoryInfo(path);dir!=null;dir=dir.Parent)if((dir.Attributes&FileAttributes.ReparsePoint)!=0)throw new IOException("游戏路径包含重解析点，请使用实际游戏目录");
             return path;
         }
@@ -31,7 +31,13 @@ namespace Huixing.ArtistLauncher
             {
                 var version=System.Reflection.AssemblyName.GetAssemblyName(Path.Combine(game,"BepInEx","core","BepInEx.dll")).Version;
                 if(version.Major!=5)throw new IOException("已有 BepInEx 不是第5代，请先核对其他框架兼容性");
-                if(!File.Exists(Path.Combine(game,"BepInEx","core","0Harmony.dll")))throw new IOException("现有 BepInEx 缺少 Harmony，请先恢复完整框架");
+                var missing=RequiredLoaderFiles(payload).Where(relative=>!File.Exists(Path.Combine(game,relative))).ToArray();
+                if(missing.Length>0)
+                {
+                    if(Hash(Path.Combine(game,"BepInEx","core","BepInEx.dll"))!=Hash(Path.Combine(payload,"BepInEx","core","BepInEx.dll")))
+                        throw new IOException("现有其他版本加载框架缺少文件，请先修复对应框架");
+                    list.AddRange(missing);
+                }
             }
             else
             {
@@ -62,6 +68,7 @@ namespace Huixing.ArtistLauncher
         }
         internal static bool InstalledMatches(string game,string payload)
         {
+            if(RequiredLoaderFiles(payload).Any(relative=>!File.Exists(Path.Combine(game,relative))))return false;
             foreach(string name in new[]{"Clipper2Lib.dll","Huixing.Geometry.dll","Huixing.ArtistAssistant.dll"})
             {
                 string relative=Path.Combine("BepInEx","plugins","HuixingArtist",name),source=Path.Combine(payload,relative),target=Path.Combine(game,relative);
@@ -72,9 +79,7 @@ namespace Huixing.ArtistLauncher
         internal static List<string> PlanRepair(string game,string payload)
         {
             var list=new List<string>();
-            var names=new List<string>{"winhttp.dll","doorstop_config.ini"};string core=Path.Combine(payload,"BepInEx","core");
-            if(!Directory.Exists(core)||!File.Exists(Path.Combine(core,"BepInEx.dll"))||!File.Exists(Path.Combine(core,"0Harmony.dll")))throw new IOException("发行目录缺少完整加载器");
-            names.AddRange(Directory.GetFiles(core,"*.dll").Select(f=>Path.Combine("BepInEx","core",Path.GetFileName(f))));
+            var names=RequiredLoaderFiles(payload);
             foreach(string name in names)
             {
                 string source=Path.Combine(payload,name),target=Path.Combine(game,name);if(!File.Exists(source))throw new IOException("缺少加载器文件："+name);
@@ -83,6 +88,13 @@ namespace Huixing.ArtistLauncher
                 if(!File.Exists(target)||Hash(target)!=Hash(source))list.Add(name);
             }
             return list;
+        }
+        internal static List<string> RequiredLoaderFiles(string payload)
+        {
+            var names=new List<string>{"winhttp.dll","doorstop_config.ini"};string core=Path.Combine(payload,"BepInEx","core");
+            if(!Directory.Exists(core)||!File.Exists(Path.Combine(core,"BepInEx.dll"))||!File.Exists(Path.Combine(core,"0Harmony.dll")))throw new IOException("发行目录缺少完整加载器");
+            names.AddRange(Directory.GetFiles(core,"*.dll").Select(f=>Path.Combine("BepInEx","core",Path.GetFileName(f))));
+            return names;
         }
         internal static string Repair(string game,string payload)
         {game=ValidateGame(game);EnsureStopped();payload=Path.GetFullPath(payload);var list=PlanRepair(game,payload);return list.Count==0?"加载器文件完整，无需修复。":Apply(game,payload,list);}

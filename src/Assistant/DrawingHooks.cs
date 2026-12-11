@@ -15,7 +15,7 @@ namespace Huixing.Artist
         static readonly List<Vector2> straightPoints=new List<Vector2>{Vector2.zero,Vector2.zero};
         const int MaximumPressurePoints=100000;
         internal static Settings S=>ArtistPlugin.Instance.Settings;
-        internal static bool Active=>ArtistPlugin.Instance!=null&&ArtistPlugin.Instance.Compatible&&!ArtistPlugin.Instance.AdapterBusy&&!(ArtistPlugin.Instance.Captures?.Replaying??false)&&!ArtistPlugin.Instance.Work.BlocksDrawing;
+        internal static bool Active=>ArtistPlugin.Instance!=null&&ArtistPlugin.Instance.Compatible&&!ArtistPlugin.Instance.AdapterBusy&&!(ArtistPlugin.Instance.Captures?.Replaying??false)&&!ArtistPlugin.Instance.Work.BlocksDrawing&&!(GameAccess.Module is ComicDrawModule&&GameAccess.ComicTextTool(GameAccess.Module));
         internal static bool PressurePreview=>pressureStroke;
         internal static void Reset(){tracked=null;pressure.Clear();highRate.Clear();hasPoint=pressureStroke=straight=false;StrokeSmoothing.Reset();}
         internal static void Begin(DrawModule m)

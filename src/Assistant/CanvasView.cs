@@ -7,7 +7,7 @@ namespace Huixing.Artist
 {
     internal sealed class CanvasView
     {
-        readonly Huixing.Kernel.CanvasViewport viewport=new Huixing.Kernel.CanvasViewport();readonly CanvasRender render=new CanvasRender();Vector2 last;DrawModule bound;Rect frame;
+        readonly Huixing.Kernel.CanvasViewport viewport=new Huixing.Kernel.CanvasViewport();readonly CanvasRender render=new CanvasRender();Vector2 last;DrawModule bound;DrawableSurface surface;int drawingId;Rect frame;
         readonly Dictionary<GameObject,bool> hidden=new Dictionary<GameObject,bool>();
         internal float Zoom=>(float)viewport.Zoom;internal bool Immersed,FullScreen,FullScreenWanted;
         internal Texture Minimap=>render.Minimap;
@@ -26,8 +26,10 @@ namespace Huixing.Artist
         }
         internal void Tick(Settings settings,bool inputBlocked)
         {
-            if(bound!=GameAccess.Module||!GameAccess.Ready){Reset();bound=GameAccess.Module;}
-            if(!GameAccess.Ready)return;
+            var module=GameAccess.Module;
+            if(!GameAccess.Ready||!GameAccess.TryDrawingId(module,out int id)){Reset();bound=null;surface=null;return;}
+            if(bound!=module||surface!=module.DrawSurface||drawingId!=id)
+            {Reset();bound=module;surface=module.DrawSurface;drawingId=id;}
             if(Immersed&&!settings.Immersive){RestoreHidden();Immersed=false;}
             FullScreen=FullScreenWanted&&GameAccess.Module is LobbyDrawModule;
             if((!settings.Zoom||FullScreen)&&Zoom!=1)ResetZoom();
@@ -43,7 +45,10 @@ namespace Huixing.Artist
         }
         internal void ZoomAt(float factor,Vector2 screen)
         {
-            if(!GameAccess.Idle||FullScreen||Camera.main==null)return;frame=ScreenFrame();if(frame.width<=0||frame.height<=0)return;
+            if(!GameAccess.Idle||FullScreen||Camera.main==null)return;
+            if(GameAccess.Module is ComicDrawModule comic)
+            {if(factor>1)comic.FocusToCurrentActivePanel();else if(factor<1)comic.FocusToOverview();return;}
+            frame=ScreenFrame();if(frame.width<=0||frame.height<=0)return;
             viewport.Scale(factor,new Huixing.Kernel.V2(Mathf.Clamp01((screen.x-frame.x)/frame.width),Mathf.Clamp01((screen.y-frame.y)/frame.height)));
             if(Zoom==1)render.Dispose();
         }

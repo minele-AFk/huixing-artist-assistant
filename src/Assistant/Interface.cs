@@ -11,8 +11,14 @@ namespace Huixing.Artist
         float UiScale=>Mathf.Clamp(Screen.height/900f,.85f,2.5f)*Settings.UiScale;
         float UiWidth=>Screen.width/UiScale;float UiHeight=>Screen.height/UiScale;
         internal string title="我的画作",Recording;
-        internal bool PaletteOpen;internal Color? DragColor;
-        internal DrawModule DragModule;internal bool DragReleased;
+        internal bool PaletteOpen;
+        Color? dragColor;
+        ColorDrag dragSource;
+        DrawModule dragModule;
+        DrawableSurface dragSurface;
+        int dragDrawing;
+        Vector2? dragRelease;
+        internal bool ColorDragActive=>dragColor.HasValue;
         internal readonly HashSet<string> selected=new HashSet<string>();
         internal int DrawingRevision;Font hintFont;
         Rect miniRect
@@ -44,13 +50,36 @@ namespace Huixing.Artist
             }
             GUI.matrix=matrix;
         }
+        bool ColorDropAllowed=>Compatible&&Settings.Fill&&Settings.DragFill&&!View.FullScreen&&
+            Application.isFocused&&Recording==null&&!GameAccess.Typing&&GameAccess.CanRequestFill&&!Work.FillPending;
+        internal bool BeginColorDrag(ColorDrag source,Color color)
+        {
+            if(!ColorDropAllowed||!GameAccess.TryDrawingId(GameAccess.Module,out int drawing))return false;
+            dragColor=color;dragSource=source;dragModule=GameAccess.Module;dragSurface=dragModule.DrawSurface;
+            dragDrawing=drawing;dragRelease=null;
+            return true;
+        }
+        internal void EndColorDrag(ColorDrag source,Vector2 screen)
+        {if(dragColor.HasValue&&ReferenceEquals(source,dragSource))dragRelease=screen;}
+        internal void CancelColorDrag()
+        {dragColor=null;dragSource=null;dragModule=null;dragSurface=null;dragRelease=null;}
         void TickColorDrop()
         {
-            if(!DragColor.HasValue)return;
-            if(DragModule!=GameAccess.Module||!Settings.Fill||!Settings.DragFill||View.FullScreen||Mouse.current==null){DragColor=null;return;}
-            if(DragReleased||Mouse.current.leftButton.wasReleasedThisFrame)
-            {var color=DragColor.Value;DragColor=null;DragReleased=false;if(GameAccess.Idle&&!OverUi&&MouseOverCanvas())Run(()=>GameAccess.FillAt(View.ToWorld(GameAccess.Pointer),color));}
-            else if(!Mouse.current.leftButton.isPressed)DragColor=null;
+            if(!dragColor.HasValue)return;
+            if(!ColorDropAllowed||dragModule!=GameAccess.Module||dragSurface!=dragModule.DrawSurface||
+                !GameAccess.SameDrawing(dragModule,dragDrawing))
+            {CancelColorDrag();return;}
+            if(!dragRelease.HasValue)
+            {
+                // A release event is handled by Unity's EventSystem. Clear a
+                // lost drag on a later frame when neither down nor up is held.
+                if(Mouse.current==null||!Mouse.current.leftButton.isPressed&&!Mouse.current.leftButton.wasReleasedThisFrame)
+                    CancelColorDrag();
+                return;
+            }
+            var point=dragRelease.Value;var color=dragColor.Value;
+            CancelColorDrag();
+            if(MouseOverCanvas(point))Run(()=>GameAccess.FillAt(View.ToWorld(point),color));
         }
         void Minimap()
         {

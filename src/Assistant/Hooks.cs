@@ -14,20 +14,21 @@ namespace Huixing.Artist
         internal int HookErrors;
         internal void InstallHooks()
         {
-            Hook(typeof(DrawModule),"CreateNewLine",null,"NewLine");
+            Hook(typeof(DrawModule),"CreateNewLine",null,"NewLine",parameters:new[]{typeof(Transform)});
             Hook(typeof(DrawModule),"TryAddNewPointToCurrentLine","AddPoint","PointAdded");
             Hook(typeof(DrawModule),"FinishLine","Finish","Finished");
             Hook(typeof(DrawInput),"GetPrimaryDown","Primary");Hook(typeof(DrawInput),"GetPrimary","Primary");
-            Hook(typeof(DrawModule),"SetRGBColor","SetColor");
+            Hook(typeof(PaletteButton),"Init",null,"PaletteSwatch",parameters:new[]{typeof(PaletteManager),typeof(int),typeof(Color),typeof(OnlyOneToggleClickManager)});
             Hook(typeof(LayerDrawModule),"GetLinesForFill","FillLines");
             Hook(typeof(DrawModule),"GetLinesForFill","ModeFillLines");
+            Hook(typeof(ComicDrawModule),"GetLinesForFill","ModeFillLines");
             Hook(typeof(DrawModule),"GetMyDrawnElements",null,"ModeEditable");
-            Hook(typeof(DrawModule),"CreateNewFill","VectorFill");
+            Hook(typeof(DrawModule),"CreateNewFill","VectorFill",parameters:new[]{typeof(Vector2),typeof(Transform)});
             Hook(typeof(UndoSystem),"AddEvent","GroupUndo");
             Hook(typeof(DrawModule),"Undo","UndoGenerated");
             Hook(typeof(DrawModule),"Redo","RedoGenerated");
-            Hook(typeof(DrawModule),"ExecuteClear","BeforeClear",null,"ClearScopeEnd");
-            Hook(typeof(DrawModule),"DeletedPrecise","DeleteGenerated");
+            Hook(typeof(DrawModule),"ExecuteClearRequestFromUser","BeforeClear",null,"ClearScopeEnd");
+            Hook(typeof(DrawModule),"TrackLineDeleteAndForward","DeleteGenerated");
             Hook(typeof(SelectiveFillableLine),"FillThisWithDMColor","FillGenerated");
             Hook(typeof(SelectiveLineErase),"Update","Erase");
             Hook(typeof(ShapeCreator),"Update","Polygon");
@@ -35,6 +36,7 @@ namespace Huixing.Artist
             Hook(typeof(ChainRoundManager),"get_GameHasEnoughPlayers",null,"RoundPlayers");
             Hook(typeof(SyncRoundManager),"get_GameHasEnoughPlayers",null,"RoundPlayers");
             Hook(typeof(MLRoundManager),"get_GameHasEnoughPlayers",null,"RoundPlayers");
+            Hook(typeof(ComicRoundManager),"get_GameHasEnoughPlayers",null,"RoundPlayers");
             Hook(typeof(MatchSyncController),"SendChatToAll","Chat");
             Hook(typeof(LobbySyncController),"Chat","Chat");
             Hook(typeof(SyncDGPlayer),"SendGuess","Guess");
@@ -45,7 +47,8 @@ namespace Huixing.Artist
             Hook(typeof(PaletteManager),"TryGetPaletteForKeyboardShortcut",null,"PaletteShortcut");
             Hook(typeof(PaletteManager),"Update","PaletteUpdate");
             Hook(typeof(KeyboardConfiguration),"SetKey",null,"BindingsChanged");
-            Hook(typeof(EndingAccoladeManager),"AddDrawnImages","Awards");
+            Hook(typeof(EndingAccoladeManager),"SpawnFirstDrawingFromOwnersGameChains","Awards");
+            Hook(typeof(EndingAccoladeManager),"SpawnComicPanelsFromGameChain","Awards");
             Hook(typeof(DrawModule),"GetWorldCoordsIfOverDrawSurface",null,"Outside");
             Hook(typeof(AcureusPhysics2DRaycaster),"Update","HoverScope",null,"HoverScopeEnd");
             Hook(typeof(DrawInput),"PointerPositionScreen",null,"HoverPosition");
@@ -57,15 +60,17 @@ namespace Huixing.Artist
             Hook(typeof(LobbyMinTrustScore),"OnOwnTrustReceived","Trust");
             Hook(typeof(Debounce),"CheckAllowed","Cooldown");
             Hook(typeof(DrawModule),"OnUpdateTick","DrawingScope",null,"DrawingScopeEnd");
-            Hook(typeof(DrawModule),"PrepareUpdateTick","DrawingScope",null,"DrawingScopeEnd");
+            Hook(typeof(DrawModule),"PrepareUpdateTick","PrepareDrawingScope",null,"DrawingScopeEnd");
             Hook(typeof(ReconnectionUI),"get_DisconnectPromptDisplayed",null,"ReconnectPrompt");
             Hook(typeof(GamePause),"get_Paused",null,"ReconnectPause");
-            Hook(typeof(LobbyManager),"TogglePlayerReady","ButtonScope",null,"ButtonScopeEnd");
-            Hook(typeof(LobbyList),"Refresh","ButtonScope",null,"ButtonScopeEnd");
+            Hook(typeof(LobbyManager),"TogglePlayerReady","ButtonScope",null,"ButtonScopeEnd",parameters:new[]{typeof(bool)});
+            Hook(typeof(LobbyList),"Refresh","ButtonScope",null,"ButtonScopeEnd",parameters:new[]{typeof(bool)});
             Hook(typeof(DrawModule),"OnFinishDrawingCurrent","ModeFinished","DrawingChanged");
             Hook(typeof(ChainDrawModule),"OnFinishDrawingCurrent","ModeFinished");
             Hook(typeof(SyncDrawModule),"OnFinishDrawingCurrent","ModeFinished");
             Hook(typeof(MLDrawModule),"OnFinishDrawingCurrent","ModeFinished");
+            Hook(typeof(ComicDrawModule),"OnFinishDrawingCurrent","ModeFinished");
+            Hook(typeof(BattleRoyalDrawModule),"OnFinishDrawingCurrent","ModeFinished");
             Hook(typeof(DrawModule),"ClearCanvas",null,"ModeLayersCleared");
             Hook(typeof(DrawableElement),"MarkAsDeleted",null,"ModeLayerVisibility");
             Hook(typeof(DrawableElement),"MarkAsDeleted",null,"DrawingChanged");
@@ -75,11 +80,11 @@ namespace Huixing.Artist
             var save=AccessTools.Method(typeof(SBSketchesTab_Abstract),"SaveDuplicate",new[]{typeof(List<LineInformation>),typeof(bool),typeof(int),typeof(int),typeof(int),typeof(bool)});
             if(save!=null){harmony.Patch(save,new HarmonyMethod(typeof(HookMethods),"SavedLayers"),null,null,null,null);Hooks.Add("SBSketchesTab_Abstract.SaveDuplicate");}
         }
-        void Hook(Type type,string method,string prefix=null,string postfix=null,string finalizer=null)
+        void Hook(Type type,string method,string prefix=null,string postfix=null,string finalizer=null,Type[] parameters=null)
         {
             try
             {
-                var target=AccessTools.Method(type,method);if(target==null)throw new MissingMethodException(type.Name,method);
+                var target=AccessTools.Method(type,method,parameters);if(target==null)throw new MissingMethodException(type.Name,method);
                 harmony.Patch(target,prefix==null?null:new HarmonyMethod(typeof(HookMethods),prefix),postfix==null?null:new HarmonyMethod(typeof(HookMethods),postfix),null,finalizer==null?null:new HarmonyMethod(typeof(HookMethods),finalizer),null);Hooks.Add(type.Name+"."+method);
             }
             catch(Exception e){HookErrors++;Logger.LogWarning("功能挂接失败："+type.Name+"."+method+" "+e.Message);}
@@ -178,7 +183,10 @@ namespace Huixing.Artist
         static void MappedWorldPointer(bool returnAsWorldPos,bool error,ref Vector2 __result)
         {if(returnAsWorldPos&&!error&&P!=null&&P.View.Zoom>1&&DrawInput.PointerPositionScreen(out var screen))__result=P.View.ToWorld(screen);}
         static bool CanIgnoreReconnect=>Enabled&&drawingScope>0&&P.CanDrawWhileReconnect;
-        static bool DrawingScope(out bool __state){__state=!(P?.Captures?.Replaying??false)&&!(P?.Work.BlocksDrawing??false);if(__state)drawingScope++;return __state;}
+        static bool PrepareDrawingScope(out bool __state)
+        {__state=!(P?.Captures?.Replaying??false);if(__state)drawingScope++;return __state;}
+        static bool DrawingScope(out bool __state)
+        {if(P?.Work.BlocksDrawing??false){__state=false;return false;}return PrepareDrawingScope(out __state);}
         static Exception DrawingScopeEnd(Exception __exception,bool __state){if(__state)drawingScope=Math.Max(0,drawingScope-1);return __exception;}
         static void ButtonScope(){buttonScope++;}
         static Exception ButtonScopeEnd(Exception __exception){buttonScope=Math.Max(0,buttonScope-1);return __exception;}
@@ -212,8 +220,8 @@ namespace Huixing.Artist
         static bool UndoGenerated(){if(P?.Captures?.Replaying??false){P.Captures.CancelReplay();return false;}return !(P?.Work.UndoPending()??false);}
         static bool RedoGenerated()=>!(P?.EditingBusy??false);
         static void ModeFinished(DrawModule __instance,DrawableElement __0)=>ModeLayers.Stamp(__instance,__0);
-        static bool BeforeClear(DrawModule __instance,DrawingToolTrigger trigger,bool fromLocal,out bool __state)
-        {if(P?.Captures?.Replaying??false)P.Captures.CancelReplay();return ModeLayers.BeforeNativeClear(__instance,trigger,fromLocal,out __state);}
+        static bool BeforeClear(DrawModule __instance,DrawingToolTrigger trigger,out bool __state)
+        {if(P?.Captures?.Replaying??false)P.Captures.CancelReplay();return ModeLayers.BeforeNativeClear(__instance,trigger,out __state);}
         static bool DeleteGenerated(DrawModule __instance,DrawableElement drawable)=>P==null||!P.Work.DeleteGroup(__instance,drawable);
         static bool FillGenerated(SelectiveFillableLine __instance)
         {
@@ -222,18 +230,20 @@ namespace Huixing.Artist
         }
         static bool Finish(DrawModule __instance,bool addFinishingPoint)=>!Enabled||DrawingHooks.Finish(__instance,addFinishingPoint);
         static void Finished(){DrawingHooks.Reset();}
+        [ThreadStatic] static bool readingPrimary;
+        internal static bool NativePrimaryHeld()
+        {readingPrimary=true;try{return DrawInput.GetPrimary();}finally{readingPrimary=false;}}
         static bool Primary(ref bool __result)
         {
+            if(readingPrimary)return true;
             if(P==null||!P.Compatible)return true;
-            if(!Application.isFocused||P.Recording!=null||GameAccess.Typing||P.OverUi||P.Captures.Replaying||P.Work.BlocksDrawing||ModeLayers.SelectedHidden||P.View.Zoom>1&&GameAccess.Ctrl){__result=false;return false;}return true;
+            if(!Application.isFocused||P.Recording!=null||GameAccess.Typing||P.OverUi||P.Captures.Replaying||P.Work.BlocksDrawing||ModeLayers.SelectedHidden||P.ColorDragActive||P.View.Zoom>1&&GameAccess.Ctrl){__result=false;return false;}return true;
         }
-        static bool SetColor(DrawModule __instance,Color c)
+        static bool SetColor(DrawModule __instance,Color c)=>true;
+        static void PaletteSwatch(PaletteButton __instance)
         {
-            if(!Enabled)return true;
-            // A palette drag originates in the original game's color controls.
-            if(P.Settings.DragFill&&P.Settings.Fill&&!P.View.FullScreen&&Mouse.current!=null&&Mouse.current.leftButton.isPressed&&!DrawModule.IsDirectlyOverDrawSurface())
-            {P.DragColor=c;P.DragModule=__instance;P.DragReleased=false;}
-            return true;
+            var gesture=__instance.GetComponent<ColorDrag>()??__instance.gameObject.AddComponent<ColorDrag>();
+            gesture.NativeSwatch=__instance;
         }
         static bool FillLines(LayerDrawModule __instance,ref List<LineInformation> __result)
         {
@@ -250,7 +260,7 @@ namespace Huixing.Artist
             var type=__instance.GetType().BaseType;bool hovered=(bool)AccessTools.Field(type,"mouseIsOverLine").GetValue(__instance);
             if(!hovered)return true;var drawable=AccessTools.Field(type,"myDrawable").GetValue(__instance) as DrawableElement;
             if(drawable!=null&&__instance.enabled&&GameAccess.Module.ActiveDrawTool==DrawModule.DrawTool.Eraser)
-            {__instance.OnPointerExit(null);GameAccess.Module.DeletedPrecise(drawable);return false;}return true;
+            {__instance.OnPointerExit(null);GameAccess.Module.TrackLineDeleteAndForward(drawable);return false;}return true;
         }
         static bool Polygon(ShapeCreator __instance)
         {

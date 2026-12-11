@@ -12,7 +12,7 @@ namespace Huixing.Artist
     // The entire UI belongs to this canvas; native game UI is never restyled.
     internal sealed class OverlayPanel:IDisposable
     {
-        const string Version="0.2.6";
+        const string Version="0.2.7";
         readonly ArtistPlugin owner;readonly GameObject root,main,layerPanel,layerRestore,palettePanel;readonly GraphicRaycaster raycaster;readonly Text layerRestoreText,layerCollapseText;
         readonly RectTransform content;RectTransform layout;readonly Text status,pageTitle;readonly Font font;readonly TMP_FontAsset inputFont;readonly ScrollRect scroll;
         readonly Button[] navigation=new Button[7];readonly TMP_InputField finder;readonly OverlayVisuals visuals;
@@ -302,7 +302,7 @@ namespace Huixing.Artist
                 visibleRows++;string file=path;var selector=Toggle(content,owner.Captures.Name(file),16,-y,562,42,owner.selected.Contains(file),v=>{if(v)owner.selected.Add(file);else owner.selected.Remove(file);Build(false);});selector.GetComponentInChildren<Text>().supportRichText=false;
                 Button(content,"重放…",590,-y,120,36,()=>Confirm("重放将替换当前画布，先自动保存恢复快照。确认重放？",()=>{owner.Captures.Replay(file);Build();}));y+=46;
             }
-            Note("重放只允许同模式可编辑接龙 / 佳作；茶绘只采集。取消重放会保留已放入的笔画，可用自动备份恢复。");
+            Note("普通漫画、接龙、竞猜、机器眼、大逃杀和佳作可恢复同模式快照。漫画只替换当前格笔画并保留对白；茶绘只采集。取消后可用自动备份恢复。");
         }
         void Appearance()
         {
@@ -316,10 +316,10 @@ namespace Huixing.Artist
         }
         void About()
         {
-            Heading("绘星画师助手 0.2.6");Note("独立游戏内浮层。原有游戏界面不重排、不替换。整合到绘星的工作尚未开展。",70);
+            Heading("绘星画师助手 0.2.7");Note("独立游戏内浮层。原有游戏界面不重排、不替换。整合到绘星的工作尚未开展。",70);
             Note("本次更新：独立矢量填色与缓存、后台压感及整体编辑、窗口防抖、完整原生调色盘、画布独立缩放和后台快照。",80);
             Note("接口挂接："+owner.Hooks.Count+"；多人、数位笔与连续手绘的验收状态见发行目录中的功能说明。");
-            Command("复制诊断信息",()=>GUIUtility.systemCopyBuffer="绘星画师助手 0.2.6\n"+owner.Status+"\n键盘事件="+KeyboardInput.Events+"；最近按键="+KeyboardInput.Last+"\n模式="+GameAccess.Mode+"\n接口="+string.Join(",",owner.Hooks));
+            Command("复制诊断信息",()=>GUIUtility.systemCopyBuffer="绘星画师助手 0.2.7\n"+owner.Status+"\n键盘事件="+KeyboardInput.Events+"；最近按键="+KeyboardInput.Last+"\n模式="+GameAccess.Mode+"\n接口="+string.Join(",",owner.Hooks));
             foreach(var hook in owner.Hooks)Note(hook,28);
         }
         void Confirm(string message,Action action)
@@ -425,13 +425,17 @@ namespace Huixing.Artist
             target.anchoredPosition=new Vector2(Mathf.Clamp(left,0,Mathf.Max(0,size.x-panel.x))-size.x*target.anchorMin.x,-Mathf.Clamp(top,0,Mathf.Max(0,size.y-panel.y)));
         }
     }
-    internal sealed class ColorDrag:MonoBehaviour,IPointerDownHandler,IEndDragHandler,IBeginDragHandler,IDragHandler
+    internal sealed class ColorDrag:MonoBehaviour,IBeginDragHandler,IDragHandler,IEndDragHandler
     {
-        internal ArtistPlugin Owner;internal Color Color;
-        public void OnPointerDown(PointerEventData e){}
-        public void OnBeginDrag(PointerEventData e){}
+        internal ArtistPlugin Owner;internal Color Color;internal PaletteButton NativeSwatch;
+        public void OnBeginDrag(PointerEventData e)
+        {
+            var owner=Owner??ArtistPlugin.Instance;
+            var color=NativeSwatch==null?Color:NativeSwatch.PaletteColor.AsUnityColor();
+            if(e.button==PointerEventData.InputButton.Left&&owner!=null&&owner.BeginColorDrag(this,color))e.eligibleForClick=false;
+        }
         public void OnDrag(PointerEventData e){}
         public void OnEndDrag(PointerEventData e)
-        {if(Owner.Settings.Fill&&Owner.Settings.DragFill&&!Owner.View.FullScreen&&GameAccess.Idle){Owner.DragColor=Color;Owner.DragModule=GameAccess.Module;Owner.DragReleased=true;}}
+        {if(e.button==PointerEventData.InputButton.Left)(Owner??ArtistPlugin.Instance)?.EndColorDrag(this,e.position);}
     }
 }

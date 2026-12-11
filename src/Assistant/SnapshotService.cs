@@ -99,7 +99,7 @@ namespace Huixing.Artist
         internal void Replay(string path)
         {
             if(!GameAccess.Idle||!(GameAccess.Module is SketchbookDrawModule)&&!ModeLayers.Supported(GameAccess.Module))
-                throw new InvalidOperationException("只能在同模式可编辑的普通接龙、竞猜、AI绘画或佳作画布重放，茶绘仅采集");
+                throw new InvalidOperationException("只能在同模式可编辑的普通漫画、接龙、竞猜、机器眼、大逃杀或佳作画布重放，茶绘仅采集");
             var frozen=Freeze("重放前自动备份");string file=NewFile(frozen),mode=GameAccess.Mode;var colors=Colors(frozen);
             Prepare(token=>
             {var value=Read(path);if(value.Mode!=mode)throw new InvalidDataException("快照模式与当前画布不符");token.ThrowIfCancellationRequested();Storage.Write(file,frozen);token.ThrowIfCancellationRequested();try{SnapshotThumbnail.Write(Path.ChangeExtension(file,".png"),frozen,colors);}catch{}return value;},value=>{recovery=file;StartReplay(value);},"正在后台读取并保存恢复快照");
@@ -110,7 +110,7 @@ namespace Huixing.Artist
             if(value.Groups!=null&&value.Groups.Count>0)value.Lines=value.Lines.Select((line,index)=>new{line,key=value.Groups.TryGetValue(line.Ident,out int group)?group:-index-1}).GroupBy(e=>e.key).SelectMany(g=>g.Select(e=>e.line)).ToList();
             var transforms=m is LayerDrawModule?(RectTransform[])AccessTools.Field(typeof(LayerDrawModule),"Layers").GetValue(m):null;
             if(transforms!=null?value.Lines.Any(l=>l.Layer>=transforms.Length):!ModeLayers.Supported(m)&&value.Lines.Any(l=>l.Layer!=m.SelectedLayer))throw new InvalidDataException("目标画布不支持快照中的图层，原画布保留");
-            ModeLayers.Tick();m.ExecuteClear(DrawingToolTrigger.System,true);m.ClearCanvas();
+            ModeLayers.Tick();GameAccess.ClearForArtwork(m);
             // Sync owns a second index in addition to CreatedDrawablesByMe.
             // Its Configure path normally clears both; replay must do so too.
             if(m is SyncDrawModule)((System.Collections.IDictionary)AccessTools.Field(typeof(SyncDrawModule),"CurrentLines").GetValue(m)).Clear();
@@ -143,7 +143,7 @@ namespace Huixing.Artist
                     if(group!=replayGroup){EndReplayGroup();if(group>0){ArtistPlugin.Instance.Work.BeginGroup(m.UndoSystem);replayGroup=group;}}
                     GameAccess.SetLayerUnchecked(m,row.Layer);var info=row.Clone();info.Owner=(string)AccessTools.Property(typeof(DrawModule),"LocalPlayfabId").GetValue(m,null);
                     info.Ident=DrawableElement.LastIdentifier+1;DrawableElement.IncreaseIfHigher(info.Ident);
-                    if(!DrawHelpers.SpawnDrawElement(out var spawned,m,info,layers==null?m.LineParent:layers[info.Layer]))throw new InvalidDataException("游戏未能创建快照中的笔画，已保留重放前备份");
+                    if(!NativeGeometry.SpawnSnapshot(out var spawned,m,info,layers==null?GameAccess.InkParent(m):layers[info.Layer]))throw new InvalidDataException("游戏未能创建快照中的笔画，已保留重放前备份");
                     GameAccess.Owned(m).Add(spawned);m.OnFinishDrawingCurrent(spawned);
                     replayRevision=ArtistPlugin.Instance.DrawingRevision;
                     if(replayGroup>0)replayMembers.Add(spawned);

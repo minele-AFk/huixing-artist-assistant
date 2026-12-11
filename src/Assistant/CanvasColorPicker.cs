@@ -8,7 +8,7 @@ namespace Huixing.Artist
     internal sealed class CanvasColorPicker
     {
         static readonly System.Reflection.FieldInfo LayerRoots=AccessTools.Field(typeof(LayerDrawModule),"Layers");
-        static readonly System.Reflection.FieldInfo Background=AccessTools.Field(typeof(DrawModule),"BackgroundColor");
+        static readonly System.Reflection.FieldInfo Background=AccessTools.Field(typeof(DrawModule),"BGAndTipExColor");
         static readonly System.Reflection.FieldInfo LineCollider=AccessTools.Field(typeof(DrawableLine),"MyOnHoverTrigger");
         static readonly System.Reflection.FieldInfo ShapeCollider=AccessTools.Field(typeof(DrawableShape),"OnHoverTrigger");
         static readonly System.Reflection.FieldInfo DiscCollider=AccessTools.Field(typeof(DrawableDisc),"MyOnHoverTrigger");
@@ -57,7 +57,7 @@ namespace Huixing.Artist
             if(module is LobbyDrawModule lobby)foreach(var e in lobby.GetAllUnhiddenDrawablesFromMulti())Add(e);
             else if(module is LayerDrawModule layered)
             {foreach(var root in (RectTransform[])LayerRoots.GetValue(layered))foreach(var e in root.GetComponentsInChildren<DrawableElement>(true))Add(e);}
-            else if(module.LineParent!=null)foreach(var e in module.LineParent.GetComponentsInChildren<DrawableElement>(true))Add(e);
+            else if(GameAccess.InkParent(module)!=null)foreach(var e in GameAccess.InkParent(module).GetComponentsInChildren<DrawableElement>(true))Add(e);
             var paths=new List<ColorPath>(elements.Count);
             for(int id=0;id<elements.Count;id++)
             {

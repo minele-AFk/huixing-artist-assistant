@@ -53,7 +53,12 @@ class Program
   var repair=Installer.PlanRepair(game,payload);Check(repair.Contains("winhttp.dll")&&repair.Contains(Path.Combine("BepInEx","core","0Harmony.dll"))&&!repair.Any(f=>f.Contains("plugins")),"repair plan includes loader dependencies and excludes plugin folders");Check(File.ReadAllText(Path.Combine(game,"winhttp.dll"))=="other-framework","repair planning never changes existing framework files before user confirmation");
   Check(!Installer.InstalledMatches(game,payload),"lazy start detects missing assistant and dependencies");
   foreach(string name in new[]{"Clipper2Lib.dll","Huixing.Geometry.dll","Huixing.ArtistAssistant.dll"}){string relative=Path.Combine("BepInEx","plugins","HuixingArtist",name);Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(payload,relative)));Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(game,relative)));File.WriteAllText(Path.Combine(payload,relative),name);File.WriteAllText(Path.Combine(game,relative),name);}
-  Check(Installer.InstalledMatches(game,payload),"lazy start skips reinstall and backup when every plugin hash already matches");
+  foreach(string name in new[]{"winhttp.dll","doorstop_config.ini",Path.Combine("BepInEx","core","BepInEx.dll"),Path.Combine("BepInEx","core","0Harmony.dll")})
+  {foreach(string folder in new[]{game,payload}){string target=Path.Combine(folder,name);Directory.CreateDirectory(Path.GetDirectoryName(target));File.WriteAllText(target,"loader-fixture");}}
+  Check(Installer.InstalledMatches(game,payload),"lazy start skips reinstall only when plugin hashes and required loading files match");
+  File.Delete(Path.Combine(game,"winhttp.dll"));Check(!Installer.InstalledMatches(game,payload),"missing loader entry prevents incorrectly skipping reinstall");
+  Check(Installer.PlanRepair(game,payload).SequenceEqual(new[]{"winhttp.dll"}),"loader repair identifies only the missing entry and preserves existing framework");
+  File.WriteAllText(Path.Combine(game,"winhttp.dll"),"loader-fixture");
   File.WriteAllText(Path.Combine(game,"BepInEx","plugins","HuixingArtist","Huixing.Geometry.dll"),"old-dependency");Check(!Installer.InstalledMatches(game,payload),"one changed dependency requires full update rather than launching a mixed set");
   Check(InteractionPolicy.ContinueOnReconnect(true,true,false,true,true,false,true,true,false),"non-host connected drawing can continue while another player reconnects");
   Check(!InteractionPolicy.ContinueOnReconnect(true,true,false,true,true,true,true,true,false),"host reconnect wait is preserved");

@@ -23,7 +23,7 @@ namespace Huixing.Artist
         internal bool LayerWindowExpanded=>Settings.Layers&&Settings.LayerWindow&&!Settings.LayerMinimized&&!(View.Immersed&&Settings.HidePanels);
         bool LayerControlsAvailable=>Compatible&&Application.isFocused&&Recording==null&&Settings.Layers&&GameAccess.Ready&&GameAccess.SupportsLayers&&!GameAccess.Typing;
         internal bool LayerInputBlocked=>!Compatible||!Application.isFocused||Recording!=null||GameAccess.Typing||Menu||(Overlay?.LayerShortcutBlocked??false);
-        bool LayerDigitsOwned=>LayerControlsAvailable&&LayerWindowExpanded&&Overlay!=null&&Settings.DigitLayers&&GameAccess.Idle&&!LayerInputBlocked;
+        bool LayerDigitsOwned=>LayerControlsAvailable&&LayerWindowExpanded&&Overlay!=null&&Settings.DigitLayers&&GameAccess.CanChangeLayer&&!LayerInputBlocked;
         static bool PlainDigit(ShortcutBuffer.Press press)=>!press.Control&&!press.Shift&&!press.Alt&&!press.Meta;
         bool PlainLayerKeys(int index)
         {

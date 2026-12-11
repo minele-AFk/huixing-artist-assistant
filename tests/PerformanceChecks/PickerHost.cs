@@ -46,8 +46,10 @@ public class DrawableShape:DrawableElement
 public enum GameSpecialMode{Normal,Weight}
 public class DrawableSurface{public static DrawableSurface Current;public bool Contains=true;public bool ContainsPoint(UnityEngine.Vector2 p,UnityEngine.Camera c){Current=this;return Contains;}}
 public class DrawModule
-{readonly UnityEngine.Color BackgroundColor;public DrawableSurface DrawSurface=new DrawableSurface();public GameSpecialMode SpecialMode;public UnityEngine.Transform LineParent=new UnityEngine.Transform();public DrawModule(UnityEngine.Color bg){BackgroundColor=bg;}}
+{readonly UnityEngine.Color BGAndTipExColor;public DrawableSurface DrawSurface=new DrawableSurface();public GameSpecialMode SpecialMode;public UnityEngine.Transform LineParent=new UnityEngine.Transform();public DrawModule(UnityEngine.Color bg){BGAndTipExColor=bg;}}
 public class LayerDrawModule:DrawModule
 {readonly UnityEngine.RectTransform[] Layers;public LayerDrawModule(UnityEngine.RectTransform[] roots):base(new UnityEngine.Color(.2f,.3f,.4f)){Layers=roots;}}
 public class LobbyDrawModule:DrawModule
 {public List<DrawableElement> Shared=new List<DrawableElement>();public LobbyDrawModule():base(UnityEngine.Color.white){}public IEnumerable<DrawableElement> GetAllUnhiddenDrawablesFromMulti()=>Shared;}
+
+namespace Huixing.Artist {internal static class GameAccess {internal static UnityEngine.Transform InkParent(DrawModule module)=>module.LineParent;}}
