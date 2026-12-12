@@ -10,6 +10,7 @@ public class ChainDrawModule:DrawModule{}public class SyncDrawModule:DrawModule{
 public class LayerDrawModule:DrawModule{}public class LobbyDrawModule:LayerDrawModule{}public enum DrawingToolTrigger{Button}
 namespace Huixing.Artist
 {
+ internal static class DrawingHooks { internal static string LastMousePressure=""; }
  public sealed partial class ArtistPlugin
  {
   internal Settings Settings=new Settings();internal bool Menu=true,MouseThrough,PaletteOpen;internal string Status="就绪",Recording,title="今日的灵感",skinPath="",Root="inert";

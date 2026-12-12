@@ -1,3 +1,4 @@
+using System.Reflection.Emit;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -16,7 +17,7 @@ namespace Huixing.Artist
         {
             Hook(typeof(DrawModule),"CreateNewLine",null,"NewLine",parameters:new[]{typeof(Transform)});
             Hook(typeof(DrawModule),"TryAddNewPointToCurrentLine","AddPoint","PointAdded");
-            Hook(typeof(DrawModule),"FinishLine","Finish","Finished");
+            Hook(typeof(DrawModule),"FinishLine","Finish","Finished",transpiler:"RouteLineSimplification");
             Hook(typeof(DrawInput),"GetPrimaryDown","Primary");Hook(typeof(DrawInput),"GetPrimary","Primary");
             Hook(typeof(PaletteButton),"Init",null,"PaletteSwatch",parameters:new[]{typeof(PaletteManager),typeof(int),typeof(Color),typeof(OnlyOneToggleClickManager)});
             Hook(typeof(LayerDrawModule),"GetLinesForFill","FillLines");
@@ -80,12 +81,12 @@ namespace Huixing.Artist
             var save=AccessTools.Method(typeof(SBSketchesTab_Abstract),"SaveDuplicate",new[]{typeof(List<LineInformation>),typeof(bool),typeof(int),typeof(int),typeof(int),typeof(bool)});
             if(save!=null){harmony.Patch(save,new HarmonyMethod(typeof(HookMethods),"SavedLayers"),null,null,null,null);Hooks.Add("SBSketchesTab_Abstract.SaveDuplicate");}
         }
-        void Hook(Type type,string method,string prefix=null,string postfix=null,string finalizer=null,Type[] parameters=null)
+        void Hook(Type type,string method,string prefix=null,string postfix=null,string finalizer=null,Type[] parameters=null,string transpiler=null)
         {
             try
             {
                 var target=AccessTools.Method(type,method,parameters);if(target==null)throw new MissingMethodException(type.Name,method);
-                harmony.Patch(target,prefix==null?null:new HarmonyMethod(typeof(HookMethods),prefix),postfix==null?null:new HarmonyMethod(typeof(HookMethods),postfix),null,finalizer==null?null:new HarmonyMethod(typeof(HookMethods),finalizer),null);Hooks.Add(type.Name+"."+method);
+                harmony.Patch(target,prefix==null?null:new HarmonyMethod(typeof(HookMethods),prefix),postfix==null?null:new HarmonyMethod(typeof(HookMethods),postfix),transpiler==null?null:new HarmonyMethod(typeof(HookMethods),transpiler),finalizer==null?null:new HarmonyMethod(typeof(HookMethods),finalizer),null);Hooks.Add(type.Name+"."+method);
             }
             catch(Exception e){HookErrors++;Logger.LogWarning("功能挂接失败："+type.Name+"."+method+" "+e.Message);}
         }
@@ -215,7 +216,7 @@ namespace Huixing.Artist
         }
         static void NewLine(DrawModule __instance){if(Enabled)DrawingHooks.Begin(__instance);}
         static bool AddPoint(DrawModule __instance,ref Vector2 validPoint)=>!Enabled||DrawingHooks.Point(__instance,ref validPoint);
-        static void PointAdded(DrawModule __instance){if(Enabled)StrokeSmoothing.Added(__instance);}
+        static void PointAdded(DrawModule __instance){if(Enabled){DrawingHooks.PointAdded(__instance);StrokeSmoothing.Added(__instance);}}
         static bool GroupUndo(UndoSystem __instance,IUndo undoableEvent)=>!(P?.Work.CaptureUndo(__instance,undoableEvent)??false);
         static bool UndoGenerated(){if(P?.Captures?.Replaying??false){P.Captures.CancelReplay();return false;}return !(P?.Work.UndoPending()??false);}
         static bool RedoGenerated()=>!(P?.EditingBusy??false);
@@ -226,13 +227,39 @@ namespace Huixing.Artist
         static bool FillGenerated(SelectiveFillableLine __instance)
         {
             if(P==null)return true;var type=typeof(SelectiveFillableLine).BaseType;var module=AccessTools.Field(type,"myDrawModule").GetValue(__instance) as DrawModule;var item=AccessTools.Field(type,"myDrawable").GetValue(__instance) as DrawableElement;
+            if(BucketInput.Owns(module)&&NativePrimaryDown()&&module.GetWorldCoordsIfOverDrawSurface(out var at)&&DrawModule.IsDirectlyOverDrawSurface())return !BucketInput.Handle(module,at);
             if(module==null||item==null||!P.Work.RecolorGroup(module,item,module.GetActiveColorToUse()))return true;__instance.AssignOriginalColor();module.ToolSounds.PlayFillSound();return false;
         }
+        static IEnumerable<CodeInstruction> RouteLineSimplification(IEnumerable<CodeInstruction> instructions)
+        {
+            var native=AccessTools.PropertyGetter(typeof(DrawModule),nameof(DrawModule.LineRenderSimplify));
+            var replacement=AccessTools.Method(typeof(HookMethods),nameof(LineSimplification));
+            bool replaced=false;
+            foreach(var instruction in instructions)
+            {
+                if(instruction.Calls(native))
+                {
+                    // Keep the original instruction's labels on the first
+                    // replacement instruction so branches still load the module.
+                    instruction.opcode=OpCodes.Ldarg_0;
+                    instruction.operand=null;
+                    yield return instruction;
+                    yield return new CodeInstruction(OpCodes.Call,replacement);
+                    replaced=true;
+                }
+                else yield return instruction;
+            }
+            if(!replaced)throw new MissingMethodException("FinishLine no longer reads LineRenderSimplify");
+        }
+        static float LineSimplification(DrawModule module)
+            =>StrokeSmoothing.PreservePoints(module)?0f:DrawModule.LineRenderSimplify;
         static bool Finish(DrawModule __instance,bool addFinishingPoint)=>!Enabled||DrawingHooks.Finish(__instance,addFinishingPoint);
         static void Finished(){DrawingHooks.Reset();}
         [ThreadStatic] static bool readingPrimary;
         internal static bool NativePrimaryHeld()
         {readingPrimary=true;try{return DrawInput.GetPrimary();}finally{readingPrimary=false;}}
+        internal static bool NativePrimaryDown()
+        {readingPrimary=true;try{return DrawInput.GetPrimaryDown();}finally{readingPrimary=false;}}
         static bool Primary(ref bool __result)
         {
             if(readingPrimary)return true;
@@ -295,8 +322,9 @@ namespace Huixing.Artist
         {if(Enabled&&GameAccess.Ready&&P.Settings.Picker&&P.Settings.UnlockPicker&&P.Settings.FastPicker&&!P.View.FullScreen)active=false;}
         static bool EnhancedDropper=>Enabled&&GameAccess.Ready&&P.Settings.Picker&&P.Settings.UnlockPicker&&!P.View.FullScreen;
         static bool DropperUpdate()=>!EnhancedDropper;
-        static bool NativeDropper(DrawModule __instance)
+        static bool NativeDropper(DrawModule __instance,Vector2 validPoint)
         {
+            if(BucketInput.Handle(__instance,validPoint))return false;
             if(!EnhancedDropper||__instance.ActiveDrawTool!=DrawModule.DrawTool.Dropper)return true;
             if(ManualInputAvailable&&!GamePause.Paused&&DrawInput.GetPrimaryDown())P.PickNative(__instance);
             return false;

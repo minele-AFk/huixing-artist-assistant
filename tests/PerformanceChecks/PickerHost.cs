@@ -36,7 +36,7 @@ namespace UnityEngine.EventSystems
 }
 public class ShapeRenderer:UnityEngine.Component{public int SortingLayerID,SortingOrder;}
 public class DrawableElement:UnityEngine.Component
-{public bool IsMarkedAsDeleted;public object LineDropperable=new object();public UnityEngine.Color RGBColor;public ShapeRenderer Renderer=new ShapeRenderer();public ShapeRenderer GetGenericRenderer()=>Renderer;}
+{public int Layer;public bool IsMarkedAsDeleted;public object LineDropperable=new object();public UnityEngine.Color RGBColor;public ShapeRenderer Renderer=new ShapeRenderer();public ShapeRenderer GetGenericRenderer()=>Renderer;}
 public class DrawableLine:DrawableElement
 {readonly UnityEngine.EdgeCollider2D MyOnHoverTrigger;public DrawableLine(UnityEngine.EdgeCollider2D c){MyOnHoverTrigger=c;}}
 public class DrawableDisc:DrawableElement
@@ -46,10 +46,10 @@ public class DrawableShape:DrawableElement
 public enum GameSpecialMode{Normal,Weight}
 public class DrawableSurface{public static DrawableSurface Current;public bool Contains=true;public bool ContainsPoint(UnityEngine.Vector2 p,UnityEngine.Camera c){Current=this;return Contains;}}
 public class DrawModule
-{readonly UnityEngine.Color BGAndTipExColor;public DrawableSurface DrawSurface=new DrawableSurface();public GameSpecialMode SpecialMode;public UnityEngine.Transform LineParent=new UnityEngine.Transform();public DrawModule(UnityEngine.Color bg){BGAndTipExColor=bg;}}
+{public int SelectedLayer;readonly UnityEngine.Color BGAndTipExColor;public DrawableSurface DrawSurface=new DrawableSurface();public GameSpecialMode SpecialMode;public UnityEngine.Transform LineParent=new UnityEngine.Transform();public DrawModule(UnityEngine.Color bg){BGAndTipExColor=bg;}}
 public class LayerDrawModule:DrawModule
 {readonly UnityEngine.RectTransform[] Layers;public LayerDrawModule(UnityEngine.RectTransform[] roots):base(new UnityEngine.Color(.2f,.3f,.4f)){Layers=roots;}}
 public class LobbyDrawModule:DrawModule
 {public List<DrawableElement> Shared=new List<DrawableElement>();public LobbyDrawModule():base(UnityEngine.Color.white){}public IEnumerable<DrawableElement> GetAllUnhiddenDrawablesFromMulti()=>Shared;}
 
-namespace Huixing.Artist {internal static class GameAccess {internal static UnityEngine.Transform InkParent(DrawModule module)=>module.LineParent;}}
+namespace Huixing.Artist {internal static class GameAccess {internal static UnityEngine.Transform InkParent(DrawModule module)=>module.LineParent;internal static bool InkBelongsToCanvas(DrawModule module,DrawableElement element)=>true;}}

@@ -14,7 +14,7 @@ Newtonsoft.Json由NuGet恢复。研究目录不分发；ReferenceChecks仅为本
 
 ## 完整插件构建
 
-需要受支持的Draw & Guess build27294583。复制Local.Build.props.example为Local.Build.props，填写实际游戏目录；该本机配置不会提交。
+需要受支持的Draw & Guess build27319466。复制Local.Build.props.example为Local.Build.props，填写实际游戏目录；该本机配置不会提交。
 
 ```powershell
 python tools/prepare_vendor.py
@@ -30,9 +30,9 @@ dotnet build src/Launcher/Launcher.csproj -c Release
 ## 生成使用包
 
 ```powershell
-python tools/build_user_guide.py --version 0.2.7
-python tools/package_release.py --version 0.2.7
-python tools/package_share.py --version 0.2.7
+python tools/build_user_guide.py --version 0.2.8
+python tools/package_release.py --version 0.2.8
+python tools/package_share.py --version 0.2.8
 ```
 
 已有同版本目录时停止，保留既有工件。正常新版本应先同步Assistant/Launcher程序集、BepInPlugin、Overlay和启动器显示版本；几何内核没变时可保留其独立版本。

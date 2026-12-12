@@ -5,7 +5,7 @@ if(!$Game -and (Test-Path -LiteralPath (Join-Path $projectRoot 'Local.Build.prop
 if(!$Game){throw 'Set HUIXING_GAME_ROOT or pass -Game'}
 if(Get-Process -Name 'Draw&Guess' -ErrorAction SilentlyContinue){throw '游戏仍在运行，未更新。请保存作品并退出。'}
 $assembly=Join-Path $Game 'Draw&Guess_Data\Managed\Assembly-CSharp.dll'
-if((Get-FileHash -LiteralPath $assembly).Hash -ne '9207F87EE121333BFAAEBB2C2F0B7B957788F93F3359750F994EE8DD52C7D01A'){throw '游戏版本不匹配'}
+if((Get-FileHash -LiteralPath $assembly).Hash -ne '8D2A8BCBD18E38E82A7D8B15FC68B13E0BF0FC8FDBBA509DD493A8CC09D2C77E'){throw '游戏版本不匹配'}
 if(!$Game){throw 'Set HUIXING_GAME_ROOT or pass -Game with the actual game folder'}
 $sourceFolder=if($PluginSource){[IO.Path]::GetFullPath($PluginSource)}else{Join-Path $projectRoot 'src\Assistant\bin\Release\net472'}
 $targetFolder=Join-Path $Game 'BepInEx\plugins\HuixingArtist'

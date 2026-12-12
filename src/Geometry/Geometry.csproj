@@ -1,4 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
- <PropertyGroup><TargetFramework>netstandard2.0</TargetFramework><LangVersion>latest</LangVersion><AssemblyName>Huixing.Geometry</AssemblyName><Version>0.2.0</Version></PropertyGroup>
+ <PropertyGroup><TargetFramework>netstandard2.0</TargetFramework><LangVersion>latest</LangVersion><AssemblyName>Huixing.Geometry</AssemblyName><Version>0.2.1</Version></PropertyGroup>
  <ItemGroup><PackageReference Include="Clipper2" Version="2.0.0"/></ItemGroup>
 </Project>

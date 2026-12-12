@@ -9,7 +9,7 @@ namespace Huixing.ArtistLauncher
 {
     internal static class Installer
     {
-        internal const string AssemblyHash="9207F87EE121333BFAAEBB2C2F0B7B957788F93F3359750F994EE8DD52C7D01A";
+        internal const string AssemblyHash="8D2A8BCBD18E38E82A7D8B15FC68B13E0BF0FC8FDBBA509DD493A8CC09D2C77E";
         internal static string Hash(string path){using(var file=File.OpenRead(path))using(var sha=SHA256.Create())return BitConverter.ToString(sha.ComputeHash(file)).Replace("-","");}
         internal static string Data=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HuixingArtist");
         internal static string ValidateGame(string path)
@@ -18,7 +18,7 @@ namespace Huixing.ArtistLauncher
             if(!File.Exists(Path.Combine(path,"Draw&Guess.exe"))&&File.Exists(Path.Combine(path,"beta","Draw&Guess.exe")))path=Path.Combine(path,"beta");
             if(!File.Exists(Path.Combine(path,"Draw&Guess.exe")))throw new InvalidDataException("所选目录内没有 Draw&Guess.exe。请从 Steam 浏览本地文件后选择真正的 EXE 所在目录。");
             string assembly=Path.Combine(path,"Draw&Guess_Data","Managed","Assembly-CSharp.dll");
-            if(!File.Exists(assembly)||Hash(assembly)!=AssemblyHash)throw new InvalidDataException("游戏版本尚未适配。本版只支持已核对的 build27294583，不会写入其他版本。");
+            if(!File.Exists(assembly)||Hash(assembly)!=AssemblyHash)throw new InvalidDataException("游戏版本尚未适配。本版只支持已核对的 build27319466，不会写入其他版本。");
             for(var dir=new DirectoryInfo(path);dir!=null;dir=dir.Parent)if((dir.Attributes&FileAttributes.ReparsePoint)!=0)throw new IOException("游戏路径包含重解析点，请使用实际游戏目录");
             return path;
         }

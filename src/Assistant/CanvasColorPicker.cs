@@ -23,6 +23,18 @@ namespace Huixing.Artist
             var renderer=e.GetGenericRenderer();return renderer!=null&&renderer.enabled&&renderer.gameObject.activeInHierarchy;
         }
         internal void Reset(){bound=null;index=null;revision=-1;elements.Clear();unique.Clear();pointerSystem=null;pointerData=null;pointerHits.Clear();}
+        internal DrawableElement FillTarget(DrawModule module,int currentRevision,Vector2 world)
+        {
+            if(module==null)return null;
+            if(index==null||bound!=module||revision!=currentRevision||Time.realtimeSinceStartup>=nextRebuild||
+                module.SpecialMode==GameSpecialMode.Weight)
+            {Rebuild(module);revision=currentRevision;nextRebuild=Time.realtimeSinceStartup+.25f;}
+            // A visible outline on another layer is a boundary, not a recolor
+            // target. Query geometry instead of the native global hover flag.
+            if(index.TryPick(world.x,world.y,id=>IsVisible(id)&&elements[id].Layer==module.SelectedLayer&&GameAccess.InkBelongsToCanvas(module,elements[id]),out int target))
+                return elements[target];
+            return null;
+        }
         internal bool Pick(DrawModule module,int currentRevision,Vector2 screen,bool fresh,bool whiteBlank,out Color color)
         {
             color=Color.white;var camera=Camera.main;
@@ -57,7 +69,7 @@ namespace Huixing.Artist
             if(module is LobbyDrawModule lobby)foreach(var e in lobby.GetAllUnhiddenDrawablesFromMulti())Add(e);
             else if(module is LayerDrawModule layered)
             {foreach(var root in (RectTransform[])LayerRoots.GetValue(layered))foreach(var e in root.GetComponentsInChildren<DrawableElement>(true))Add(e);}
-            else if(GameAccess.InkParent(module)!=null)foreach(var e in GameAccess.InkParent(module).GetComponentsInChildren<DrawableElement>(true))Add(e);
+            else if(GameAccess.InkParent(module) is Transform parent && parent!=null)foreach(var e in parent.GetComponentsInChildren<DrawableElement>(true))Add(e);
             var paths=new List<ColorPath>(elements.Count);
             for(int id=0;id<elements.Count;id++)
             {

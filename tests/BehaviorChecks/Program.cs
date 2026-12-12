@@ -16,6 +16,7 @@ partial class Program
  {GameAccess.Module=m;GameAccess.ShiftHeld=straight;Pen.current=pen?new Pen():null;var line=new DrawableLine();m.LineInProgress=line;m.Owned.Add(line);DrawingHooks.Begin(m);return line;}
  static void DrainGeometry(){var clock=System.Diagnostics.Stopwatch.StartNew();while(P.Work.Busy){P.Work.Tick();if(clock.ElapsedMilliseconds>15000)throw new Exception("Geometry work did not drain: "+P.Status);Thread.Sleep(1);}}
  static void DrainCapture(){var clock=System.Diagnostics.Stopwatch.StartNew();while(P.Captures.Replaying){P.Captures.TickReplay();if(clock.ElapsedMilliseconds>10000)throw new Exception("Capture did not drain");Thread.Sleep(1);}}
+ static void AddPoint(DrawModule m,DrawableLine line,Vector2 p){if(DrawingHooks.Point(m,ref p))line.PolylineRenderer.points.Add(new Shapes.PolylinePoint{point=p,thickness=1});DrawingHooks.PointAdded(m);StrokeSmoothing.Added(m);}
  static void VerifyLayerRecovery()
  {
   var previous=ArtistPlugin.Instance;
@@ -58,13 +59,32 @@ partial class Program
  static void Main(string[] args)
  {
   Directory.CreateDirectory(args[0]);var m=new SketchbookDrawModule();P.Settings=new Settings{Stabilize=true,Pressure=true,IgnoreDots=true};
+  var smoothLine=Begin(m);Check(StrokeSmoothing.PreservePoints(m),"corrected native freehand keeps visible point geometry on release");
+  P.Settings.Stabilize=false;smoothLine=Begin(m);Check(!StrokeSmoothing.PreservePoints(m),"disabled correction preserves native simplification settings");
+  P.Settings.Stabilize=true;smoothLine=Begin(m,true);Check(!StrokeSmoothing.PreservePoints(m),"intentional straight tool retains its native finish path");
+  DrawingHooks.Reset();Check(!StrokeSmoothing.PreservePoints(m),"released/reset strokes do not leak a simplification override to later tools");
   var line=Begin(m,true,true);Check(!line.Pressure.enabled,"straight stroke disables native dynamic pressure");
-  var end=new Vector2(30,25);Check(!DrawingHooks.Point(m,ref end),"straight hook owns two-point geometry");
+  AddPoint(m,line,new Vector2(24,29));AddPoint(m,line,new Vector2(30,25));
+  Check(line.GetRawPoints().Length==2&&line.GetRawPoints().All(p=>Math.Abs((p.x-10)*5-(p.y-20)*20)<.001f),"straight hook preserves the native sample path projected onto one line");
   Check(Same(line.GetRawPoints()[0],m.Pointer),"straight stroke starts at actual draw pointer");
   Check(DrawingHooks.Finish(m,true),"straight finish continues through native undo/sync path");
-  var released=new Vector2(32,27);Check(!DrawingHooks.Point(m,ref released)&&line.GetRawPoints().Length==2&&Same(line.GetRawPoints()[1],released),"native finishing point stays straight instead of adding a bent third point");DrawingHooks.Reset();
+  var released=new Vector2(32,27);AddPoint(m,line,released);Check(line.GetRawPoints().Length==3&&line.GetRawPoints().All(p=>Math.Abs((p.x-10)*7-(p.y-20)*22)<.001f)&&Same(line.GetRawPoints()[2],released),"native finishing sample stays on the same line with the full sample path retained");DrawingHooks.Reset();
   P.Settings.IgnoreDots=false;line=Begin(m,false,false);var target=new Vector2(30,25);DrawingHooks.Point(m,ref target);Check(target.x==30,"window filter accepts raw pointer before adjusting a local tail");
   Check(DrawingHooks.Finish(m,true),"mouse stroke retains native completion despite pressure preference");target=new Vector2(30,25);DrawingHooks.Point(m,ref target);Check(target.x==30&&target.y==25,"smoothing preserves exact released endpoint");DrawingHooks.Reset();
+  var savedSettings=P.Settings;var mouseModule=new SketchbookDrawModule();P.Settings=new Settings{Pressure=false,MousePressure=true,Stabilize=false,IgnoreDots=false};Time.realtimeSinceStartup=10;
+  var mouseLine=Begin(mouseModule,false,false);Check(!mouseLine.Pressure.enabled,"opt-in mouse simulation owns the native width component");
+  for(int i=1;i<=30;i++){Time.realtimeSinceStartup+=i<15?.04f:.003f;AddPoint(mouseModule,mouseLine,new Vector2(10+i*.4f,20));}
+  Check(mouseLine.PolylineRenderer.points.Select(p=>p.thickness).Distinct().Count()>3,"production mouse preview has varying per-point widths");
+  Check(!DrawingHooks.Finish(mouseModule,false)&&P.Work.Busy,"mouse simulation commits actual variable-width geometry through the worker");DrainGeometry();
+  Check(mouseModule.Owned.Any(e=>e.Info!=null)&&mouseModule.UndoSystem.Events.Count==1,"mouse pressure output uses native synchronized shapes and one undo group");DrawingHooks.Reset();
+  MousePathRegression(args[0]);
+  VerifyLayerRecovery();VerifyBucketInput();VerifyNewBrushTools();
+  P.Settings.MousePressureGamma=.5f;var gammaBefore=Begin(mouseModule,false,false);Time.realtimeSinceStartup+=1;AddPoint(mouseModule,gammaBefore,new Vector2(12,20));AddPoint(mouseModule,gammaBefore,new Vector2(15,20));float lowGamma=gammaBefore.PolylineRenderer.points.Last().thickness;DrawingHooks.Reset();P.Settings.MousePressureGamma=2f;var gammaAfter=Begin(mouseModule,false,false);Time.realtimeSinceStartup+=1;AddPoint(mouseModule,gammaAfter,new Vector2(12,20));AddPoint(mouseModule,gammaAfter,new Vector2(15,20));float highGamma=gammaAfter.PolylineRenderer.points.Last().thickness;Check(lowGamma>highGamma+.15,"mouse pressure gamma changes live per-vertex width without a release-time jump");DrawingHooks.Reset();P.Settings.MousePressureGamma=1;
+  P.Settings.MousePressureIgnoreDots=true;var dot=Begin(mouseModule,false,false);AddPoint(mouseModule,dot,new Vector2(12,20));Check(!DrawingHooks.Finish(mouseModule,false)&&!P.Work.Busy&&!mouseModule.Owned.Contains(dot),"mouse-only ignore dots removes a stationary stroke without using pen settings");DrawingHooks.Reset();P.Settings.MousePressureIgnoreDots=false;
+  P.Settings.MousePressureRoundStart=false;P.Settings.MousePressureRoundEnd=false;P.Settings.MousePressureSharpCorners=false;var shaped=Begin(mouseModule,false,false);Time.realtimeSinceStartup+=1;AddPoint(mouseModule,shaped,new Vector2(12,20));AddPoint(mouseModule,shaped,new Vector2(18,20));AddPoint(mouseModule,shaped,new Vector2(18,26));Check(!DrawingHooks.Finish(mouseModule,false)&&P.Work.Busy,"mouse cap and corner settings queue final geometry");DrainGeometry();Check(mouseModule.Owned.Any(e=>e.Info!=null),"mouse cap and corner settings still publish native geometry");DrawingHooks.Reset();P.Settings.MousePressureRoundStart=P.Settings.MousePressureRoundEnd=P.Settings.MousePressureSharpCorners=true;
+  mouseLine=Begin(mouseModule,false,true);Check(DrawingHooks.Finish(mouseModule,false),"mouse-only switch does not take over a real pen when pen enhancement is off");DrawingHooks.Reset();
+  P.Settings.MousePressure=false;mouseLine=Begin(mouseModule,false,false);Check(DrawingHooks.Finish(mouseModule,false)&&!P.Work.Busy,"disabling mouse pressure restores the native completion path");DrawingHooks.Reset();
+  P.Settings=savedSettings;GameAccess.Module=m;
   line=Begin(m,false,true);line.RGBColor=new Color(.2f,.4f,.6f);m.CurrentColor=new Color(1,0,0);Check(!line.Pressure.enabled,"custom pressure owns only actual pen stroke");target=new Vector2(12,20);DrawingHooks.Point(m,ref target);DrawModule.BrushSize.Value=80;Check(!DrawingHooks.Finish(m,false)&&P.Work.Busy,"pen outline queues worker instead of blocking native finish");Check(m.LineInProgress==null,"queued pressure releases live-line slot for next pen stroke");DrainGeometry();var generated=m.Owned.Last(e=>e.Info!=null).Info;
   Check(generated.Color==line.RGBColor.ToHex(),"pressure completion retains original stroke color after palette changes");Check(m.Owned.Last(e=>e.Info!=null).GetRawPoints().All(p=>p.y<21&&p.y>19),"pressure worker preserves stroke-start width after global brush changes");DrawingHooks.Reset();
   P.Settings.Pressure=false;P.Settings.IgnoreDots=true;line=Begin(m);Check(DrawingHooks.Finish(m,true),"pressure child ignore-dot does not remove ordinary mouse dots when master is off");DrawingHooks.Reset();m.LineInProgress=null;
@@ -138,6 +158,6 @@ partial class Program
   int completedEvents=m.UndoSystem.Events.Count;line=Begin(m,false,true);P.Work.Pressure(m,line,samples,.1);
   Check(!HookMethods.TestUndo()&&!P.Work.Busy&&m.UndoSystem.Events.Count==completedEvents,"one native undo consumes pending pressure without undoing previous completed stroke");
   Check(HookMethods.TestUndo(),"next separate native undo returns to normal history when queue is empty");
-  VerifyLayerRecovery();RunModeAndSoloChecks(args[0]);RunComicAndBattleChecks(args[0]);BrushRange.Restore();var report=new{ok=true,checks=checks.Count,passed=checks,production_methods=true,game_loaded=false,gui_opened=false,os_input=false};File.WriteAllText(Path.Combine(args[0],"report.json"),Newtonsoft.Json.JsonConvert.SerializeObject(report,Newtonsoft.Json.Formatting.Indented));Console.WriteLine(checks.Count+" production behavior checks passed; inert API data host, no engine/GUI/input.");
+  RunModeAndSoloChecks(args[0]);RunComicAndBattleChecks(args[0]);BrushRange.Restore();var report=new{ok=true,checks=checks.Count,passed=checks,production_methods=true,game_loaded=false,gui_opened=false,os_input=false};File.WriteAllText(Path.Combine(args[0],"report.json"),Newtonsoft.Json.JsonConvert.SerializeObject(report,Newtonsoft.Json.Formatting.Indented));Console.WriteLine(checks.Count+" production behavior checks passed; inert API data host, no engine/GUI/input.");
  }
 }

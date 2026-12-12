@@ -13,7 +13,7 @@ for name in ['绘星画师助手.exe','绘星画师助手.exe.config','先看我
 for name in ['payload','licenses']:shutil.copytree(source/name,target/name)
 files={p.relative_to(target).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in target.rglob('*') if p.is_file()}
 assert not any(t in name.lower() for name in files for t in ['settings.json','captures/','artifacts/','research/','assembly-csharp','unityengine','huixing.drawguess.dll','reference-managed'])
-manifest={'version':version,'stage':'friend-preview','game_build':'27294583','plugin_guid':'local.huixing.artist','files_sha256':files,'personal_data_included':False,'game_or_reference_assemblies_included':False,'game_live_verified_this_release':False}
+manifest={'version':version,'stage':'friend-preview','game_build':'27319466','plugin_guid':'local.huixing.artist','files_sha256':files,'personal_data_included':False,'game_or_reference_assemblies_included':False,'game_live_verified_this_release':False}
 (target/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding='utf-8')
 archive=None
 if args.zip:

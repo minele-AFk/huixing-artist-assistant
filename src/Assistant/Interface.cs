@@ -41,12 +41,11 @@ namespace Huixing.Artist
             if(hintFont==null)hintFont=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei","SimHei","Arial"},14);
             GUI.skin.font=hintFont;
             if(View.Zoom>1)Minimap();
-            if(Settings.Fill&&Settings.FillCursor&&GameAccess.Ready&&GameAccess.Module.ActiveDrawTool==DrawModule.DrawTool.Fill&&!OverUi)
-            {var point=GameAccess.Pointer/UiScale;var color=GUI.color;GUI.color=GameAccess.Module.GetActiveColorToUse();GUI.DrawTexture(new Rect(point.x+18,UiHeight-point.y+18,12,12),Texture2D.whiteTexture);GUI.color=color;}
-            if(Settings.Fill&&Settings.GapTolerance>0&&GameAccess.Ready&&!View.FullScreen&&!OverUi&&GameAccess.Module.ActiveDrawTool==DrawModule.DrawTool.Fill&&Camera.main!=null)
+            if(dragColor.HasValue)
             {
-                var at=GameAccess.Pointer/UiScale;var world=View.ToWorld(GameAccess.Pointer);float width=Mathf.Abs(Camera.main.WorldToScreenPoint(world+Vector2.right*Settings.GapTolerance).x-Camera.main.WorldToScreenPoint(world).x)*View.Zoom/UiScale;
-                GUI.DrawTexture(new Rect(at.x+18,UiHeight-at.y+36,Mathf.Max(1,width),2),Texture2D.whiteTexture);GUI.Label(new Rect(at.x+18,UiHeight-at.y+40,170,24),"补缝长度 "+Settings.GapTolerance.ToString("0.###"));
+                var point=GameAccess.Pointer/UiScale;var saved=GUI.color;GUI.color=dragColor.Value;
+                GUI.DrawTexture(new Rect(point.x+13,UiHeight-point.y+13,10,10),Texture2D.whiteTexture);
+                GUI.color=saved;
             }
             GUI.matrix=matrix;
         }

@@ -12,7 +12,7 @@ namespace Huixing.Artist
     // The entire UI belongs to this canvas; native game UI is never restyled.
     internal sealed class OverlayPanel:IDisposable
     {
-        const string Version="0.2.7";
+        const string Version="0.2.8";
         readonly ArtistPlugin owner;readonly GameObject root,main,layerPanel,layerRestore,palettePanel;readonly GraphicRaycaster raycaster;readonly Text layerRestoreText,layerCollapseText;
         readonly RectTransform content;RectTransform layout;readonly Text status,pageTitle;readonly Font font;readonly TMP_FontAsset inputFont;readonly ScrollRect scroll;
         readonly Button[] navigation=new Button[7];readonly TMP_InputField finder;readonly OverlayVisuals visuals;
@@ -245,8 +245,23 @@ namespace Huixing.Artist
             {Setting("LayerWindow","显示图层窗");Setting("LayerMinimized","收起图层窗");Setting("DigitLayers","展开时 1 / 2 / 3 选层，左Alt + 数字换色");Setting("ReverseLayers","倒序选择图层");Command("默认图层："+LayerName(S.DefaultLayer),()=>{S.DefaultLayer=(S.DefaultLayer+1)%3;owner.SaveSoon();Build(false);});});
             Feature("Pressure","数位板压感增强","实验功能；先开启 Windows Ink 和游戏压感。实际压力效果需使用数位笔确认。","pressure","压感设置",()=>
             {Setting("RoundStart","起笔圆头");Setting("RoundEnd","收笔圆头");Setting("SharpCorners","保留折角");Setting("CloseEndGap","补齐抬笔位置");Setting("IgnoreDots","忽略单点圆点");Setting("HighRatePen","接收帧间数位笔数据");Number("PressureGamma","压力响应",.2f,3);Number("PressureMin","最小粗细比例",.01f,1);});
+            Feature("MousePressure","鼠标模拟压感","当前模式 · "+S.MousePressureMode+"。左键画线时按住右键加粗，松开渐细。单独右键仍可取色。","mouse-pressure","模拟压感设置",()=>
+            {
+                Command("压感模式 · "+S.MousePressureMode+"（点击切换并启用）",()=>{
+                    S.MousePressure=true;
+                    S.MousePressureMode=S.MousePressureMode=="自动笔锋"?"按键加压":S.MousePressureMode=="按键加压"?"经典":"自动笔锋";
+                    owner.SaveSoon();Build(false);
+                });
+                if(DrawingHooks.LastMousePressure!="")Note(DrawingHooks.LastMousePressure);
+                Note("自动笔锋随笔程起收，按键加压从细线起笔。所有模式都能用右键加粗。");
+                Setting("MousePressureNatural","经典模式用方向（关则用速度）");Number("MousePressureNibAngle","虚拟笔尖角度（度）",0,90);Number("MousePressureDirectionResponse","转向响应",.08f,1);Number("MousePressureMin","最细比例",.02f,.9f);Number("MousePressureGamma","压力响应",.2f,3);Number("MousePressureSensitivity","速度模式灵敏度",.1f,4);Setting("MousePressureRoundStart","起笔圆头");Setting("MousePressureRoundEnd","收笔圆头");Setting("MousePressureSharpCorners","保留折角");Setting("MousePressureCloseEndGap","补齐抬笔位置");Setting("MousePressureIgnoreDots","忽略单点圆点");});
             Feature("Fill","油漆桶填色优化","可使用可见层共同围成的边界，辅助连接小缺口，并支持颜色拖放。","fill","填色设置",()=>
-            {Setting("VisibleLayerFill","可见图层作为填色边界");Setting("FillPosition","按点击位置填色");Setting("DragFill","拖入颜色填色");Setting("FillCursor","显示当前颜色提示");Number("GapTolerance","缺口连接容差",0,.5f);});
+            {
+                Setting("VisibleLayerFill","可见图层作为填色边界");Setting("FillPosition","按点击位置填色");
+                Setting("DragFill","拖入颜色填色");
+                Note("用鼠标左键按住游戏左侧的快捷色块，拖到画布中的目标区域再松手。松手后用拖来的颜色填色，无需先选油漆桶。",60);
+                Number("GapTolerance","缺口连接容差",0,.5f);
+            });
             Feature("Stabilize","抑制线条抖动","平滑自由笔画的轨迹。强度越高，平滑越明显。","brush","防抖设置",()=>Number("Smoothing","平滑强度",0,.9f));
             Feature("BrushWheel","快速切换画笔粗细","滚轮调节 1–99；J / K / L 取用预设，Ctrl + J / K / L 保存粗细。");
             Feature("StraightLine","快速绘制直线","按住左 Shift 落笔绘制直线。");
@@ -316,10 +331,10 @@ namespace Huixing.Artist
         }
         void About()
         {
-            Heading("绘星画师助手 0.2.7");Note("独立游戏内浮层。原有游戏界面不重排、不替换。整合到绘星的工作尚未开展。",70);
+            Heading("绘星画师助手 0.2.8");Note("独立游戏内浮层。原有游戏界面不重排、不替换。请勿与融合插件叠装。",70);
             Note("本次更新：独立矢量填色与缓存、后台压感及整体编辑、窗口防抖、完整原生调色盘、画布独立缩放和后台快照。",80);
             Note("接口挂接："+owner.Hooks.Count+"；多人、数位笔与连续手绘的验收状态见发行目录中的功能说明。");
-            Command("复制诊断信息",()=>GUIUtility.systemCopyBuffer="绘星画师助手 0.2.7\n"+owner.Status+"\n键盘事件="+KeyboardInput.Events+"；最近按键="+KeyboardInput.Last+"\n模式="+GameAccess.Mode+"\n接口="+string.Join(",",owner.Hooks));
+            Command("复制诊断信息",()=>GUIUtility.systemCopyBuffer="绘星画师助手 0.2.8\n"+owner.Status+"\n键盘事件="+KeyboardInput.Events+"；最近按键="+KeyboardInput.Last+"\n模式="+GameAccess.Mode+"\n接口="+string.Join(",",owner.Hooks));
             foreach(var hook in owner.Hooks)Note(hook,28);
         }
         void Confirm(string message,Action action)

@@ -91,6 +91,87 @@ namespace Huixing.Kernel
                 for(int i=0;i<node.Count;i++)visit(node[i]);
             };visit(tree);return result;
         }
+        // Native fills render below ink. Cover the half-cell contour error
+        // and let adjacent opaque parts share the same antialiasing strip.
+        // Offset each simple mesh once instead of clipping every triangle
+        // against the whole drawing. Keep transparent coverage single-pass.
+        public static List<V2[]> FillParts(Region region,double x,double y,double xx,double yy,bool opaque,CancellationToken token)
+        {
+            var paths=new Paths64(region.Rings.Select(Encode));
+            if(!opaque)return Partition(paths,token);
+            double pad=Math.Max(xx-x,yy-y)*Scale/2048;
+            // Remove staircase chatter well inside the overlap allowance.
+            foreach(var path in paths)
+            {
+                var clean=Clipper.SimplifyPath(path,pad*.55);
+                if(clean.Count>=3&&Clipper.IsPositive(clean)==Clipper.IsPositive(path))
+                {path.Clear();path.AddRange(clean);}
+            }
+            var exact=Partition(paths,token);
+            var bounds=new Rect64((long)(x*Scale),(long)(y*Scale),(long)(xx*Scale),(long)(yy*Scale));
+            var result=new List<V2[]>();
+            foreach(var part in exact)
+            {
+                token.ThrowIfCancellationRequested();
+                var grown=Clipper.InflatePaths(new Paths64{Encode(part)},pad,JoinType.Miter,EndType.Polygon,2,pad*.2);
+                var clipped=Clipper.RectClip(bounds,grown);
+                if(clipped.Count==1&&clipped[0].Count>256)
+                    clipped[0]=Clipper.SimplifyPath(clipped[0],pad*.45);
+                if(clipped.Count==0){result.Add(part);continue;}
+                if(clipped.Count==1&&clipped[0].Count<=256)result.Add(Decode(clipped[0]));
+                else result.AddRange(Partition(clipped,token));
+            }
+            return result;
+        }
+        // A long, thin, concave mesh can lose triangles in the native
+        // renderer. Split opaque ink along its centerline, not across
+        // it. One shared segment preserves even bevelled or sharp joins.
+        public static List<V2[]> StrokeParts(InkPath ink,double extent,bool start,bool end,bool round,CancellationToken token)
+        {
+            var result=new List<V2[]>();
+            int n=ink.Points.Length;
+            if(n==0)return result;
+            double error=Math.Max(1/Scale,Math.Min(extent/40000,ink.Radii.Max()*.001));
+            for(int first=0;first<n;first+=15)
+            {
+                token.ThrowIfCancellationRequested();
+                int count=Math.Min(17,n-first);
+                var pts=new V2[count];var radii=new double[count];
+                Array.Copy(ink.Points,first,pts,0,count);Array.Copy(ink.Radii,first,radii,0,count);
+                bool last=first+count==n;
+                var part=new InkPath(pts,0){Radii=radii};
+                var paths=Outline(part,error,first==0?start:round,last?end:round,round,token);
+                // Near-collinear chains can leave no usable ear for the game's
+                // float triangulator. Allow at most 0.103 px at 4096 px and
+                // protect fine tips by also bounding error by local radius.
+                double tolerance=Math.Min(extent/40000, radii.Min()*.1);
+                for(int i=0;i<paths.Count;i++)
+                {
+                    var path=Clipper.SimplifyPath(paths[i],Math.Max(1,tolerance*Scale));
+                    if(path.Count>=3&&Clipper.IsPositive(paths[i])==Clipper.IsPositive(path))paths[i]=path;
+                }
+                if(paths.Count==1&&paths[0].Count<=192)result.Add(Decode(paths[0]));
+                else result.AddRange(PressureParts(paths,extent/4096,token));
+                if(last)break;
+            }
+            return result;
+        }
+        public static List<V2[]> PressureParts(Paths64 region,double overlap,CancellationToken token)
+        {
+            var exact=Partition(region,token);if(overlap<=0||exact.Count<2)return exact;
+            // Adjacent opaque meshes need a small shared interior strip for
+            // native antialiasing. Clip it to the exact footprint so endpoints,
+            // outside edges and holes retain their original shape.
+            var result=new List<V2[]>();
+            foreach(var part in exact)
+            {
+                token.ThrowIfCancellationRequested();
+                var expanded=Clipper.InflatePaths(new Paths64{Encode(part)},overlap*Scale,JoinType.Miter,EndType.Polygon);
+                var clipped=Clipper.Intersect(expanded,region,FillRule.NonZero);
+                result.AddRange(Partition(clipped,token));
+            }
+            return result;
+        }
         static Paths64 MergePieces(Paths64 triangles,CancellationToken token)
         {
             // Merges adjacent faces only while their union is a simple polygon.

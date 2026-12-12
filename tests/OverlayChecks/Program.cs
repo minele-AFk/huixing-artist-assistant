@@ -56,13 +56,13 @@ static class Program
    Check(exposed.Contains("Layers")&&exposed.Contains("Smoothing")&&exposed.Contains("PressureGamma")&&exposed.Contains("UiScale")&&exposed.Contains("TextWidth"),"advanced controls remain reachable across pages");
    foreach(var field in typeof(Settings).GetFields().Where(f=>f.FieldType==typeof(bool)))Check(exposed.Contains(field.Name),"boolean setting remains reachable: "+field.Name);
    nav[0].onClick.Invoke();finder.onEndEdit.Invoke("压力响应");overlay.Update();
-   Check(content.gameObject.GetComponentsInChildren<UI.Slider>(false).Length==1,"Chinese search reveals a collapsed pressure slider");
+   Check(content.gameObject.GetComponentsInChildren<UI.Slider>(false).Length==2,"Chinese search reveals both mouse and tablet pressure sliders");
    finder.onEndEdit.Invoke("不存在XYZ");overlay.Update();
    Check(content.gameObject.GetComponentsInChildren<UI.Text>(false).Any(t=>t.text.StartsWith("没有找到")),"empty search provides a clear recovery hint");
    finder.onEndEdit.Invoke("");overlay.RefreshPage();overlay.Update();
-   Check(content.gameObject.GetComponentsInChildren<UI.Toggle>(false).Length==8,"initial drawing page contains eight primary feature rows");
+   Check(content.gameObject.GetComponentsInChildren<UI.Toggle>(false).Length==9,"initial drawing page includes the mouse pressure row");
    Check(!content.gameObject.GetComponentsInChildren<UI.Text>(false).Any(t=>t.text.Contains("详细设置")||t.text=="图层与画笔"||t.text.Length>1&&t.fontSize<15),"initial drawing page has no tiny explanations, group caption or standalone config rows");
-   Check(content.rect.height==414,"eight primary features fit without a long initial scroll");
+   Check(content.rect.height>=414&&content.rect.height<=470,"primary features fit with at most one row of scrolling");
    Fold(content,"layers").GetComponent<UI.Button>().onClick.Invoke();overlay.Update();
    var layerSetting=content.gameObject.GetComponentsInChildren<UI.Toggle>(false).Single(t=>t.gameObject.name=="开关-显示图层窗");
    layerSetting.isOn=false;layerSetting.onValueChanged.Invoke(false);
@@ -84,9 +84,9 @@ static class Program
    finder.onEndEdit.Invoke("压力响应");overlay.Update();
    Check(Fold(content,"pressure").Expanded,"search expands the parent of a matching child setting");
    Fold(content,"pressure").GetComponent<UI.Button>().onClick.Invoke();overlay.Update();
-   Check(!Fold(content,"pressure").Expanded&&content.gameObject.GetComponentsInChildren<UI.Slider>(false).Length==0,"search results still let the user collapse the matching parent");
+   Check(!Fold(content,"pressure").Expanded&&content.gameObject.GetComponentsInChildren<UI.Slider>(false).Length==1,"collapsing tablet pressure keeps the matching mouse slider visible");
    finder.onEndEdit.Invoke("");overlay.Update();
-   Check(!Fold(content,"pressure").Expanded&&content.gameObject.GetComponentsInChildren<UI.Toggle>(false).Length==8,"clearing search restores normal collapsed layout");
+   Check(!Fold(content,"pressure").Expanded&&content.gameObject.GetComponentsInChildren<UI.Toggle>(false).Length==9,"clearing search restores normal collapsed layout");
    Fold(content,"layers").GetComponent<UI.Button>().onClick.Invoke();overlay.Update();
    finder.onEndEdit.Invoke("压力响应");overlay.Update();finder.onEndEdit.Invoke("");overlay.Update();
    Check(Fold(content,"layers").Expanded&&!Fold(content,"pressure").Expanded,"temporary search expansion preserves the user's previous manual folds");

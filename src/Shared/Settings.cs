@@ -15,10 +15,14 @@ namespace Huixing.Artist
         public bool BrushWheel=true,StraightLine=true,Stabilize=true,ContinuousErase=true,FreePolygon=false;
         public int[] BrushSlots={4,10,24};
         public float Smoothing=.35f;
-        public bool Fill=true,VisibleLayerFill=true,FillPosition=true,DragFill=true,FillCursor=true;
+        public bool Fill=true,VisibleLayerFill=true,FillPosition=true,DragFill=true;
         public float GapTolerance=.05f;
         public bool Pressure=false,RoundStart=true,RoundEnd=true,SharpCorners=true,CloseEndGap=true,IgnoreDots=false,HighRatePen=false;
         public float PressureGamma=1,PressureMin=.1f;
+        public bool MousePressure=false;
+        public string MousePressureMode="自动笔锋";
+        public float MousePressureMin=.18f,MousePressureSensitivity=1,MousePressureNibAngle=35,MousePressureDirectionResponse=.55f,MousePressureGamma=1;
+        public bool MousePressureNatural=true,MousePressureRoundStart=true,MousePressureRoundEnd=true,MousePressureSharpCorners=false,MousePressureCloseEndGap=true,MousePressureIgnoreDots=false;
         public bool Picker=true,RightPicker=true,KeyboardPicker=true,WhiteBlank=true,FastPicker=true,UnlockPicker=true,PopupPalette=true;
         public bool Zoom=true,Immersive=true,KeepToolbar=true,HideChat=true,HidePanels=true,KeepSavedLayers=true;
         public bool SoloStart=false,ReconnectDraw=false,SkipPresentation=false,AwardPerformance=false;
@@ -37,6 +41,10 @@ namespace Huixing.Artist
             if(Schema!=1)throw new InvalidDataException("不支持的配置版本");
             DefaultLayer=Clamp(DefaultLayer,0,2);Smoothing=Bound(Smoothing,0,.95f);GapTolerance=Bound(GapTolerance,0,.5f);
             PressureGamma=Bound(PressureGamma,.2f,3);PressureMin=Bound(PressureMin,.01f,1);UiScale=Bound(UiScale,.75f,2);
+            MousePressureMin=Bound(MousePressureMin,.02f,.9f);MousePressureSensitivity=Bound(MousePressureSensitivity,.1f,4);
+            MousePressureNibAngle=Bound(MousePressureNibAngle,0,90);MousePressureDirectionResponse=Bound(MousePressureDirectionResponse,.08f,1);
+            MousePressureGamma=Bound(MousePressureGamma,.2f,3);
+            if(MousePressureMode!="按键加压"&&MousePressureMode!="经典")MousePressureMode="自动笔锋";
             TextSize=Clamp(TextSize,8,200);TextRotation=Clamp(TextRotation,-180,180);TextWidth=Clamp(TextWidth,25,300);
             if(BrushSlots==null||BrushSlots.Length!=3)BrushSlots=new[]{4,10,24};
             for(int i=0;i<3;i++)BrushSlots[i]=Clamp(BrushSlots[i],1,99);

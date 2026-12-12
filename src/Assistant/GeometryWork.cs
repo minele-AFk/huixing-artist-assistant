@@ -20,6 +20,7 @@ namespace Huixing.Artist
             internal DrawHelpers.SortLayerType SortingLayerType;
             internal Vector2 FillPoint;
             internal Stopwatch FillTime;
+            internal bool ReducedGap,SeedBlocked,Queued;
             internal CancellationTokenSource Cancel=new CancellationTokenSource();internal Task<List<V2[]>> Task;internal readonly List<IUndo> Undo=new List<IUndo>();internal readonly List<DrawableElement> Created=new List<DrawableElement>();
             internal bool Current()
             {
@@ -53,12 +54,12 @@ namespace Huixing.Artist
         internal bool RecolorGroup(DrawModule module,DrawableElement item,Color color)
         {
             if(item==null||groupOperation||!groups.TryGetValue(item,out var group))return false;groupOperation=true;BeginGroup(module.UndoSystem);
-            try{foreach(var e in group.Members)if(e!=null&&!e.IsMarkedAsDeleted){var old=e.RGBColor;e.SetColor(color);module.TrackLineUpdateAndForward(e,old,color);}}finally{EndGroup(group.Members);groupOperation=false;}return true;
+            try{foreach(var e in group.Members)if(e!=null&&!e.IsMarkedAsDeleted){var old=e.RGBColor;e.SetColor(color);module.TrackLineUpdateAndForward(e,old,color);if(color==module.GetActiveColorToUse())e.LineFillable?.AssignOriginalColor();}}finally{EndGroup(group.Members);groupOperation=false;}return true;
         }
         internal bool Busy=>pending.Count>0;internal bool BlocksDrawing=>publishing!=null||pending.Count>=8||FillPending;internal bool Fallback;
         internal bool FillPending=>pending.Any(e=>e.Fill);
         internal bool LayerChangesBlocked=>publishing!=null||FillPending;
-        internal string Progress=>FillPending?"正在填色…":!Busy?"":"几何处理 "+pending.Count+" 项";
+        internal string Progress=>FillPending?"正在填色"+(pending.Count>1?"（剩余 "+pending.Count+"）":"… ")+fillCache.BuildStage:!Busy?"":"几何处理 "+pending.Count+" 项";
         static readonly System.Reflection.MethodInfo FinishLine=AccessTools.Method(typeof(DrawModule),"FinishLine");
         internal bool CaptureUndo(UndoSystem history,IUndo value)
         {if(publishing!=null&&publishing.History==history){publishing.Undo.Add(value);return true;}if(manualHistory==history){manualUndo.Add(value);return true;}return false;}
@@ -76,31 +77,56 @@ namespace Huixing.Artist
             // mouse path, exactPreview preserves the displayed widths instead
             // of applying the same response twice on release.
             double gamma=exactPreview?1:(gammaOverride??s.PressureGamma),minimum=minimumOverride??s.PressureMin;
-            var positions=points.Select(p=>new V2(p.X,p.Y)).ToArray();var radii=points.Select(p=>radius*Math.Max(minimum,Math.Pow(Math.Max(0,Math.Min(1,p.Pressure)),gamma))).ToArray();
+            var positions=points.Select(p=>new V2(p.X,p.Y)).ToArray();var radii=points.Select(p=>radius*Math.Max(minimum,Math.Pow(Math.Max(0,Math.Min(exactPreview?1.6:1,p.Pressure)),gamma))).ToArray();
             double extent=Math.Max(module.DrawSurface.MaxX-module.DrawSurface.MinX,module.DrawSurface.MaxY-module.DrawSurface.MinY),smooth=exactPreview?0:s.Stabilize?s.Smoothing:0;bool start=roundStartOverride??s.RoundStart,end=roundEndOverride??s.RoundEnd,round=!(sharpCornersOverride??s.SharpCorners);
-            e.Task=Task.Run(()=>{computeGate.Wait(e.Cancel.Token);try{var filtered=smooth>0?StrokeFilter.Apply(positions,smooth,extent):positions;var ink=new InkPath(filtered,0){Radii=radii};var region=VectorGeometry.Outline(ink,extent*1e-6,start,end,round,e.Cancel.Token);return VectorGeometry.Partition(region,e.Cancel.Token);}finally{computeGate.Release();}},e.Cancel.Token);
+            e.Task=Task.Run(()=>{computeGate.Wait(e.Cancel.Token);try{var filtered=smooth>0?StrokeFilter.Apply(positions,smooth,extent):positions;var ink=new InkPath(filtered,0){Radii=radii};
+                if(exactPreview&&e.Color.a>=.999f)
+                    return VectorGeometry.StrokeParts(ink,extent,start,end,round,e.Cancel.Token);
+                var region=VectorGeometry.Outline(ink,extent*1e-6,start,end,round,e.Cancel.Token);return VectorGeometry.PressureParts(region,e.Color.a>=.999f?extent/4096:0,e.Cancel.Token);}finally{computeGate.Release();}},e.Cancel.Token);
             pending.Enqueue(e);module.SortOrder.IncreaseStrokeCount(false);GameAccess.LiveLine.SetValue(module,null);return true;
         }
         internal bool Fill(DrawModule module,Vector2 point)
         {
             var p=ArtistPlugin.Instance;
             if(!p.Settings.Fill||p.View.FullScreen||!GameAccess.SupportsLayersFor(module))return false;
-            if(FillPending)return true;
+            if(FillPending)
+            {
+                var at=pending.Last();
+                if(at.Module!=module||at.Layer!=module.SelectedLayer||pending.Count>=6||
+                    Math.Abs(at.FillPoint.x-point.x)+Math.Abs(at.FillPoint.y-point.y)<1e-6)
+                {p.Status="正在填色，请稍候；撤销可取消本次填色";return true;}
+            }
             var e=Context(module,true,module.GetActiveColorToUse());
-            e.FillPoint=point;e.FillTime=Stopwatch.StartNew();pending.Enqueue(e);p.Status=Progress;
+            e.Queued=FillPending;e.FillPoint=point;e.FillTime=Stopwatch.StartNew();pending.Enqueue(e);p.Status=Progress;
             return true;
         }
         void StartFill(Edit e)
         {
             // Freeze the real boundaries after preceding pressure strokes have
             // committed. The request still owns its original point and color.
+            e.Order=e.Module.SortOrder.GetNextSortOrder(true);
+            // Resolve queued taps against committed geometry.
+            if(e.Queued)
+            {
+                var target=ArtistPlugin.Instance.FindBucketTarget(e.Module,e.FillPoint);
+                if(target!=null)
+                {
+                    if(target.RGBColor!=e.Color&&!RecolorGroup(e.Module,target,e.Color))
+                    {
+                        var before=target.RGBColor;target.SetColor(e.Color);e.Module.TrackLineUpdateAndForward(target,before,e.Color);
+                        target.LineFillable?.AssignOriginalColor();
+                    }
+                    Finish(e,true,"色块已更新");return;
+                }
+            }
             var strokes=FreezeBoundaries(e.Module,e.Layer);
             double x=e.Surface.MinX,y=e.Surface.MinY,xx=e.Surface.MaxX,yy=e.Surface.MaxY,gap=ArtistPlugin.Instance.Settings.GapTolerance;
+            bool opaque=e.Color.a>=.999f;
             var point=e.FillPoint;e.Revision=ArtistPlugin.Instance.DrawingRevision;
             e.Task=Task.Run(()=>
             {
-                computeGate.Wait(e.Cancel.Token);try{Region region;lock(cacheLock)region=fillCache.Solve(strokes,new V2(point.x,point.y),x,y,xx,yy,gap,e.Revision,e.Cancel.Token);
-                return region==null?new List<V2[]>():VectorGeometry.Partition(new Paths64(region.Rings.Select(VectorGeometry.Encode)),e.Cancel.Token);}finally{computeGate.Release();}
+                computeGate.Wait(e.Cancel.Token);try{Region region;lock(cacheLock){region=fillCache.Solve(strokes,new V2(point.x,point.y),x,y,xx,yy,gap,e.Revision,e.Cancel.Token);e.ReducedGap=fillCache.EffectiveGap<gap;e.SeedBlocked=fillCache.SeedBlocked;}
+                return region==null?new List<V2[]>():VectorGeometry.FillParts(region,x,y,xx,yy,opaque,e.Cancel.Token);}finally{computeGate.Release();}
             },e.Cancel.Token);
         }
         List<InkPath> FreezeBoundaries(DrawModule module,int layer)
@@ -114,7 +140,7 @@ namespace Huixing.Artist
             double extent=Math.Max(module.DrawSurface.MaxX-module.DrawSurface.MinX,module.DrawSurface.MaxY-module.DrawSurface.MinY),hair=Math.Max(1/VectorGeometry.Scale,extent*1e-7);
             foreach(var e in elements)
             {
-                if(e==null||e.IsMarkedAsDeleted||!e.gameObject.activeInHierarchy||!GameAccess.InkBelongsToCanvas(module,e)||!p.Settings.VisibleLayerFill&&e.Layer!=layer)continue;
+                if(e==null||e.IsMarkedAsDeleted||e.RGBColor.a<=0||!e.gameObject.activeInHierarchy||!GameAccess.InkBelongsToCanvas(module,e)||!p.Settings.VisibleLayerFill&&e.Layer!=layer)continue;
                 var renderer=e.GetGenericRenderer();if(renderer==null||!renderer.enabled)continue;
                 if(groups.TryGetValue(e,out var group))
                 {
@@ -122,7 +148,7 @@ namespace Huixing.Artist
                     var contours=group.Members.Where(member=>member!=null&&!member.IsMarkedAsDeleted&&member.gameObject.activeInHierarchy).Select(member=>member.GetRawPoints().Select(v=>member.GetGenericRenderer().transform.TransformPoint(v)).Select(v=>new V2(v.x,v.y)).ToArray()).ToArray();
                     result.Add(new InkPath(Array.Empty<V2>(),0,true,true){GroupBoundary=contours});continue;
                 }
-                var t=renderer.transform;double scale=Math.Max(Math.Abs(t.lossyScale.x),Math.Abs(t.lossyScale.y));
+                var t=renderer.transform;
                 if(e is DrawableLine line)
                 {
                     var source=line.PolylineRenderer.points;var v=new V2[source.Count];var r=new double[source.Count];
@@ -130,7 +156,19 @@ namespace Huixing.Artist
                     var matrix=t.localToWorldMatrix;result.Add(new InkPath(v,0,line.PolylineRenderer.Closed){Radii=r,A=matrix.m00,B=matrix.m01,C=matrix.m10,D=matrix.m11,X=matrix.m03,Y=matrix.m13});
                 }
                 else if(e is DrawableDisc disc){var matrix=t.localToWorldMatrix;result.Add(new InkPath(new[]{new V2(0,0)},disc.DiscRenderer.Radius){A=matrix.m00,B=matrix.m01,C=matrix.m10,D=matrix.m11,X=matrix.m03,Y=matrix.m13});}
-                else if(e is DrawableShape shape){var vertices=shape.Polygon.points.Select(v=>t.TransformPoint(v)).Select(v=>new V2(v.x,v.y)).ToArray();result.Add(new InkPath(vertices,hair,true,true));}
+                else if(e is DrawableShape shape)
+                {
+                    // One Unity transform read per polygon, not per vertex.
+                    var matrix=t.localToWorldMatrix;var points=shape.Polygon.points;
+                    var vertices=new V2[points.Count];
+                    for(int i=0;i<vertices.Length;i++)
+                    {
+                        var v=points[i];
+                        vertices[i]=new V2(matrix.m00*v.x+matrix.m01*v.y+matrix.m03,
+                            matrix.m10*v.x+matrix.m11*v.y+matrix.m13);
+                    }
+                    result.Add(new InkPath(vertices,hair,true,true));
+                }
             }
             return result;
         }
@@ -193,14 +231,14 @@ namespace Huixing.Artist
                 }
                 if(e.Position==e.Polygons.Count)
                 {
-                    publishing=null;if(e.Undo.Count>0)m.UndoSystem.AddEvent(new CombinedUndo(e.Undo));Register(e.Created);RemovePreview(e);Finish(e,true,e.Polygons.Count==0?"这里没有可填充的区域":e.Fill?"填色完成":"几何处理完成");
+                    publishing=null;if(e.Undo.Count>0)m.UndoSystem.AddEvent(new CombinedUndo(e.Undo));Register(e.Created);RemovePreview(e);Finish(e,true,e.Polygons.Count==0?(e.SeedBlocked?"点击位置在线条上，请点空白区域":"这里没有可填充的区域，请检查边界或补缝大小"):e.Fill?(e.ReducedGap?"填色完成，已自动减小补缝以保留细小空白":"填色完成"):"几何处理完成");
                 }
             }
             catch(Exception error)
             {Fail(e,error.GetBaseException().Message);}
             finally
             {
-                if(m!=null&&m==GameAccess.Module){if(m.SelectedLayer!=oldLayer)GameAccess.SetLayerUnchecked(m,oldLayer);m.ActivateTool(state.Tool);m.SetRGBColor(state.RGBColor,true,false,false,false,true);}
+                if(m!=null&&m==GameAccess.Module){if(m.SelectedLayer!=oldLayer)GameAccess.SetLayerUnchecked(m,oldLayer);if(m.ActiveDrawTool!=state.Tool)m.ActivateTool(state.Tool);if(m.GetState().RGBColor!=state.RGBColor)m.SetRGBColor(state.RGBColor,true,false,false,false,true);}
                 if(pending.Count==0||pending.Peek()!=e)publishing=null;
             }
         }

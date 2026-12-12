@@ -28,7 +28,7 @@ namespace Huixing.Kernel
         public V2 Position(int index,double strength,double extent=1)
         {
             V2 original=raw[index];if(strength<=0||index<2||index>=count-1||corners[index])return original;
-            double reach=Math.Max(1e-6,extent*(.004+.022*Math.Min(1,strength)));
+            double reach=Math.Max(1e-6,extent*(.004+.028*Math.Min(1,strength)));
             int from=index,to=index;
             while(from>0&&arc[index]-arc[from-1]<=reach){from--;if(corners[from])break;}
             while(to<count-1&&arc[to+1]-arc[index]<=reach){to++;if(corners[to])break;}
@@ -36,9 +36,14 @@ namespace Huixing.Kernel
             var m=matrix;Array.Clear(m,0,m.Length);
             for(int i=from;i<=to;i++)
             {
-                double t=(arc[i]-arc[index])/reach,t2=t*t,weight=Math.Max(.01,1-t2),w=weight*weight;
+                double t=(arc[i]-arc[index])/reach,t2=t*t,weight=Math.Max(.01,1-t2);
+                // Equal arc lengths carry equal influence even when input
+                // events bunch up while the pointer slows down.
+                double span=(arc[Math.Min(to,i+1)]-arc[Math.Max(from,i-1)])/reach;
+                double w=weight*weight*Math.Max(1e-9,span);
+                V2 relative=raw[i]-original;
                 for(int r=0;r<3;r++)
-                {double basis=r==0?1:r==1?t:t2,weighted=w*basis;m[r,0]+=weighted;m[r,1]+=weighted*t;m[r,2]+=weighted*t2;m[r,3]+=weighted*raw[i].X;m[r,4]+=weighted*raw[i].Y;}
+                {double basis=r==0?1:r==1?t:t2,weighted=w*basis;m[r,0]+=weighted;m[r,1]+=weighted*t;m[r,2]+=weighted*t2;m[r,3]+=weighted*relative.X;m[r,4]+=weighted*relative.Y;}
             }
             for(int c=0;c<3;c++)
             {
@@ -48,9 +53,14 @@ namespace Huixing.Kernel
                 double d=m[c,c];for(int j=c;j<5;j++)m[c,j]/=d;
                 for(int r=0;r<3;r++)if(r!=c){double f=m[r,c];for(int j=c;j<5;j++)m[r,j]-=f*m[c,j];}
             }
-            V2 fit=new V2(m[0,3],m[0,4]);double blend=Math.Min(1,strength);
+            double blend=Math.Sqrt(Math.Min(1,strength));
             // Bound any displacement to the local arc radius (no overshooting a cusp).
-            V2 delta=fit-original;double length=delta.Length;if(length>reach*.35)delta=delta*(reach*.35/length);
+            V2 delta=new V2(m[0,3],m[0,4]);
+            // Move across the stroke, never along it. Tangential drift can
+            // collapse a short segment and produce folded native joins.
+            V2 tangent=raw[Math.Min(to,index+2)]-raw[Math.Max(from,index-2)];double squared=V2.Dot(tangent,tangent);
+            if(squared>1e-18)delta=delta-tangent*(V2.Dot(delta,tangent)/squared);
+            double length=delta.Length;if(length>reach*.35)delta=delta*(reach*.35/length);
             return original+delta*blend;
         }
         public static V2[] Apply(IReadOnlyList<V2> points,double strength,double extent)

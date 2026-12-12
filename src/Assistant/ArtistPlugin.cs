@@ -11,7 +11,7 @@ using UnityEngine.SceneManagement;
 
 namespace Huixing.Artist
 {
-    [BepInPlugin("local.huixing.artist","绘星画师助手","0.2.7")]
+    [BepInPlugin("local.huixing.artist","绘星画师助手","0.2.8")]
     public sealed partial class ArtistPlugin:BaseUnityPlugin
     {
         internal static ArtistPlugin Instance;
@@ -46,7 +46,7 @@ namespace Huixing.Artist
             try{if(File.Exists(Path.Combine(Root,"settings.json")))Settings=Storage.Read<Settings>(Path.Combine(Root,"settings.json"));Settings.Validate();}
             catch(Exception e){string file=Path.Combine(Root,"settings.json");if(File.Exists(file)){string backup=Path.Combine(Root,"backups","settings-invalid-"+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+".json");Directory.CreateDirectory(Path.GetDirectoryName(backup));File.Copy(file,backup);}Settings=new Settings();Notice("配置读取失败，原文件已备份，使用默认值："+e.Message);}
             Captures=new SnapshotService(Root);colorPicker.MapScreen=View.MapScreen;
-            using(var f=File.OpenRead(typeof(DrawModule).Assembly.Location))using(var hash=SHA256.Create())Compatible=BitConverter.ToString(hash.ComputeHash(f)).Replace("-","")=="9207F87EE121333BFAAEBB2C2F0B7B957788F93F3359750F994EE8DD52C7D01A";
+            using(var f=File.OpenRead(typeof(DrawModule).Assembly.Location))using(var hash=SHA256.Create())Compatible=BitConverter.ToString(hash.ComputeHash(f)).Replace("-","")=="8D2A8BCBD18E38E82A7D8B15FC68B13E0BF0FC8FDBBA509DD493A8CC09D2C77E";
             if(!Compatible){Notice("游戏版本尚未适配，增强功能已停用");return;}
             harmony=new Harmony("local.huixing.artist");
             try{InstallHooks();if(HookErrors>0)throw new InvalidOperationException("存在未成功挂接的接口");}
@@ -109,10 +109,14 @@ namespace Huixing.Artist
             ProcessLayerShortcuts();
             if(Settings.SkipPresentation&&!GameAccess.Typing&&!OverUi&&AssistantKeyDown("skip"))Run(Skip);
             TickColorDrop();
+            BucketInput.Tick();
             if(!ready||GameAccess.Typing||EditingBusy||ColorDragActive){picking=false;ClearPickSamples();colorPicker.Reset();return;}
-            if(Settings.RightMenu&&!OverUi&&Mouse.current!=null&&Mouse.current.rightButton.wasReleasedThisFrame&&!MouseOverCanvas()&&!View.FullScreen)Menu=!Menu;
+            bool brushRight=DrawingHooks.PressureButton(GameAccess.Module,true);
+            if(brushRight)DrawingHooks.PressTip();
+            if(brushRight&&picking){picking=false;ClearPickSamples();}
+            if(Settings.RightMenu&&!brushRight&&!OverUi&&Mouse.current!=null&&Mouse.current.rightButton.wasReleasedThisFrame&&!MouseOverCanvas()&&!View.FullScreen)Menu=!Menu;
             ProcessDrawingShortcutActions();
-            bool pickHeld=Settings.Picker&&!View.FullScreen&&((Settings.RightPicker&&Mouse.current!=null&&Mouse.current.rightButton.isPressed)||(Settings.KeyboardPicker&&GameAccess.KeyHeld(Settings.Keys["picker"])&&ShortcutAllowed("picker")));
+            bool pickHeld=Settings.Picker&&!View.FullScreen&&((Settings.RightPicker&&!brushRight&&Mouse.current!=null&&Mouse.current.rightButton.isPressed)||(Settings.KeyboardPicker&&GameAccess.KeyHeld(Settings.Keys["picker"])&&ShortcutAllowed("picker")));
             if(picking&&!pickHeld)
             {
                 picking=false;if(sampled.Count>0)GameAccess.Module.SetRGBColor(new Color(pickR/(255f*sampled.Count),pickG/(255f*sampled.Count),pickB/(255f*sampled.Count)),true,false,false,false);
@@ -130,6 +134,7 @@ namespace Huixing.Artist
         {if(!Settings.PopupPalette||!GameAccess.Ready||EditingBusy)return;if(nativePalette.Toggle(GameAccess.Module,GameAccess.Pointer))PaletteOpen=false;else PaletteOpen=!PaletteOpen;}
         internal bool MouseOverCanvas()=>MouseOverCanvas(GameAccess.Pointer);
         internal bool MouseOverCanvas(Vector2 point)=>GameAccess.Ready&&GameAccess.Module.DrawSurface.ContainsPoint(point,Camera.main)&&colorPicker.OverSurface(GameAccess.Module,point);
+        internal DrawableElement FindBucketTarget(DrawModule module,Vector2 point)=>colorPicker.FillTarget(module,DrawingRevision,point);
         internal void PickNative(DrawModule module)
         {
             if(nativePickFrame==Time.frameCount||!DrawInput.PointerPositionScreen(out var screen)||OverUi)return;
